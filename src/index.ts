@@ -22,10 +22,10 @@ async function main() {
   if (config.isDeno) {
     // In Deno runtime
     if (config.botMode === "webhook") {
-      await import("./deno-server.js");
+      await import("./deno-server.ts");
     } else {
       // Deno polling
-      const { createBot } = await import("./bot/index.js");
+      const { createBot } = await import("./bot/index.ts");
       const bot = createBot(token);
       const botInfo = await bot.api.getMe();
       console.log(`[Deno Polling] Logged in as @${botInfo.username}`);
@@ -44,7 +44,7 @@ async function main() {
     }
   } else {
     // In Node.js runtime
-    const { startNodeServer } = await import("./node-server.js");
+    const { startNodeServer } = await import("./node-server.ts");
     await startNodeServer();
   }
 }
