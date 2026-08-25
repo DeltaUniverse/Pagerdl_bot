@@ -27,10 +27,8 @@ jobs:
       - name: 🔍 Typecheck & Validate
         run: deno task check
 
-      - name: 🚀 Deploy to Deno Deploy with Token
-        uses: denoland/deployctl@v1
-        with:
-          project: "pagerbot"
-          entrypoint: "src/deno-server.ts"
-          root: "."
-          token: ${{ secrets.DENO_DEPLOY_TOKEN }}
+      - name: 🚀 Deploy to Deno Deploy
+        env:
+          DENO_DEPLOY_TOKEN: ${{ secrets.DENO_DEPLOY_TOKEN }}
+        run: |
+          deno run -A jsr:@deno/deployctl deploy --project=pagerbot --entrypoint=src/deno-server.ts --prod --token="${{ secrets.DENO_DEPLOY_TOKEN }}"
