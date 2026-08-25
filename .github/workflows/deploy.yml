@@ -5,20 +5,12 @@ on:
     branches:
       - main
       - master
-  pull_request:
-    branches:
-      - main
-      - master
   workflow_dispatch:
 
 jobs:
   deploy:
     name: Deploy to Deno Deploy (Edge)
     runs-on: ubuntu-latest
-
-    permissions:
-      id-token: write # Required for GitHub OIDC authentication with Deno Deploy
-      contents: read
 
     steps:
       - name: 📥 Checkout repository
@@ -29,13 +21,13 @@ jobs:
         with:
           deno-version: v2.x
 
-      - name: 🔍 Typecheck and Validate
-        run: |
-          deno task check
+      - name: 🔍 Typecheck & Validate
+        run: deno task check
 
-      - name: 🚀 Deploy to Deno Deploy
+      - name: 🚀 Deploy to Deno Deploy with Token
         uses: denoland/deployctl@v1
         with:
           project: "pagerbot"
           entrypoint: "src/deno-server.ts"
           root: "."
+          token: ${{ secrets.DENO_DEPLOY_TOKEN }}
