@@ -1,0 +1,41 @@
+name: Deploy Pagerdl to Deno Deploy
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Deploy to Deno Deploy (Edge)
+    runs-on: ubuntu-latest
+
+    permissions:
+      id-token: write # Required for GitHub OIDC authentication with Deno Deploy
+      contents: read
+
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🦕 Setup Deno Runtime
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: 🔍 Typecheck and Validate
+        run: |
+          deno task check
+
+      - name: 🚀 Deploy to Deno Deploy
+        uses: denoland/deployctl@v1
+        with:
+          project: "pagerbot"
+          entrypoint: "src/deno-server.ts"
+          root: "."

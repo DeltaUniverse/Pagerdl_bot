@@ -1,0 +1,54 @@
+import { webhookCallback } from "grammy";
+import { createBot } from "./bot/index.js";
+import { config } from "./config.js";
+
+const bot = createBot();
+
+// Webhook callback adapter for standard Web Request / Response (Deno / Cloudflare / Vercel Edge)
+const handleUpdate = webhookCallback(bot, "std/http", {
+  secretToken: config.webhookSecret || undefined,
+  timeoutMilliseconds: 25000,
+});
+
+/**
+ * Main Deno HTTP serverless entry point.
+ */
+// @ts-ignore: Deno global
+if (typeof Deno !== "undefined" && typeof Deno.serve === "function") {
+  console.log(`[Deno Serverless] Initializing webhook server on port ${config.port}...`);
+
+  // @ts-ignore: Deno global
+  Deno.serve({ port: config.port }, async (req: Request) => {
+    const url = new URL(req.url);
+
+    // Health check endpoint
+    if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
+      return new Response(
+        JSON.stringify({
+          name: "Pagerdl",
+          status: "healthy",
+          runtime: "Deno Serverless",
+          timestamp: new Date().toISOString(),
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    // Telegram Webhook endpoint (e.g. POST /webhook or POST /)
+    if (req.method === "POST") {
+      try {
+        return await handleUpdate(req);
+      } catch (err) {
+        console.error("[Deno Webhook Error]:", err);
+        return new Response("Internal Server Error", { status: 500 });
+      }
+    }
+
+    return new Response("Not Found", { status: 404 });
+  });
+}
+
+export { bot, handleUpdate };

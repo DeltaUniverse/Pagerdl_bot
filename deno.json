@@ -1,0 +1,25 @@
+{
+  "name": "pagerdl",
+  "version": "1.0.0",
+  "exports": "./src/index.ts",
+  "tasks": {
+    "start": "deno run --sloppy-imports --allow-net --allow-env --allow-read --allow-write src/index.ts",
+    "dev": "deno run --sloppy-imports --watch --allow-net --allow-env --allow-read --allow-write src/index.ts",
+    "serverless": "deno run --sloppy-imports --allow-net --allow-env src/deno-server.ts",
+    "deploy": "deno run --sloppy-imports --allow-net --allow-env --allow-read --allow-run deploy.ts",
+    "check": "deno check --sloppy-imports src/**/*.ts"
+  },
+  "imports": {
+    "grammy": "npm:grammy@^1.35.0",
+    "@grammyjs/runner": "npm:@grammyjs/runner@^2.0.3",
+    "@grammyjs/menu": "npm:@grammyjs/menu@^1.4.0",
+    "@grammyjs/auto-retry": "npm:@grammyjs/auto-retry@^2.0.2",
+    "@grammyjs/transformer-throttler": "npm:@grammyjs/transformer-throttler@^1.2.1"
+  },
+  "compilerOptions": {
+    "lib": ["deno.window", "deno.ns", "dom", "esnext"],
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true
+  }
+}

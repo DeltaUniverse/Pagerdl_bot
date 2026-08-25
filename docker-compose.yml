@@ -1,0 +1,13 @@
+version: '3.8'
+
+services:
+  pagerdl:
+    build: .
+    container_name: pagerdl-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - BOT_MODE=polling
+    ports:
+      - "8080:8080"

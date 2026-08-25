@@ -1,0 +1,19 @@
+import { Middleware } from "grammy";
+import { MyContext } from "../context.js";
+
+export const loggerMiddleware: Middleware<MyContext> = async (ctx, next) => {
+  const start = Date.now();
+  const updateType = Object.keys(ctx.update).filter((k) => k !== "update_id")[0] || "unknown";
+  const user = ctx.from ? `@${ctx.from.username || ctx.from.first_name} (${ctx.from.id})` : "anonymous";
+  const chat = ctx.chat ? `${ctx.chat.type} (${ctx.chat.id})` : "global";
+
+  try {
+    await next();
+    const duration = Date.now() - start;
+    console.log(`[Update] ${updateType} from ${user} in ${chat} - ${duration}ms`);
+  } catch (err) {
+    const duration = Date.now() - start;
+    console.error(`[Update Error] ${updateType} from ${user} in ${chat} after ${duration}ms:`, err);
+    throw err;
+  }
+};

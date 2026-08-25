@@ -1,0 +1,21 @@
+import { Middleware } from "grammy";
+import { MyContext } from "../context.js";
+import { storage } from "../../core/storage.js";
+import { t, MessageKey } from "../../localization/index.js";
+
+export const chatTrackerMiddleware: Middleware<MyContext> = async (ctx, next) => {
+  if (ctx.chat) {
+    const chatType = ctx.chat.type as "private" | "group" | "supergroup" | "channel";
+    ctx.chatSettings = storage.getChatSettings(ctx.chat.id, chatType);
+  } else {
+    // Default fallback settings for inline queries or user events without chat context
+    ctx.chatSettings = storage.getChatSettings(0, "private");
+  }
+
+  // Bind translation helper to context language
+  ctx.t = (key: string, params: Record<string, string | number> = {}) => {
+    return t(ctx.chatSettings.language, key as MessageKey, params);
+  };
+
+  return next();
+};

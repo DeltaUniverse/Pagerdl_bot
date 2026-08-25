@@ -1,0 +1,42 @@
+{
+  "name": "pagerdl",
+  "version": "1.0.0",
+  "description": "High-performance Telegram media downloader bot with Deno Serverless & Node.js architecture",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "build": "node ./node_modules/typescript/bin/tsc",
+    "start": "node dist/index.js",
+    "dev": "node ./node_modules/tsx/dist/cli.mjs watch src/index.ts",
+    "deno:start": "deno run --allow-net --allow-env --allow-read --allow-write src/index.ts",
+    "deno:serverless": "deno run --allow-net --allow-env src/deno-server.ts",
+    "deploy": "deno task deploy",
+    "lint": "node ./node_modules/typescript/bin/tsc --noEmit"
+  },
+  "keywords": [
+    "telegram-bot",
+    "grammy",
+    "downloader",
+    "deno",
+    "serverless",
+    "tiktok",
+    "instagram",
+    "twitter",
+    "youtube"
+  ],
+  "author": "Pagerdl Team",
+  "license": "MIT",
+  "dependencies": {
+    "grammy": "^1.35.0",
+    "@grammyjs/runner": "^2.0.3",
+    "@grammyjs/menu": "^1.4.0",
+    "@grammyjs/auto-retry": "^2.0.2",
+    "@grammyjs/transformer-throttler": "^1.2.1",
+    "dotenv": "^16.4.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.9",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}
