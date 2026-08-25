@@ -5,6 +5,8 @@
     "jsr:@denosaurs/tty@0.2.1": "0.2.1",
     "jsr:@denosaurs/tty@~0.2.1": "0.2.1",
     "jsr:@denosaurs/wait@0.2.2": "0.2.2",
+    "jsr:@grammyjs/storage-denokv@*": "2.6.0",
+    "jsr:@grammyjs/storage-denokv@^2.6.0": "2.6.0",
     "jsr:@std/assert@0.217": "0.217.0",
     "jsr:@std/async@0.217": "0.217.0",
     "jsr:@std/dotenv@0.217": "0.217.0",
@@ -22,6 +24,7 @@
     "npm:@grammyjs/transformer-throttler@^1.2.1": "1.2.1_grammy@1.45.1",
     "npm:@types/node@^22.13.9": "22.20.1",
     "npm:dotenv@^16.4.7": "16.6.1",
+    "npm:grammy@1": "1.45.1",
     "npm:grammy@^1.35.0": "1.45.1",
     "npm:keychain@1.5.0": "1.5.0",
     "npm:tsx@^4.19.3": "4.23.12",
@@ -53,6 +56,12 @@
       "dependencies": [
         "jsr:@denosaurs/tty@~0.2.1",
         "jsr:@std/fmt@1"
+      ]
+    },
+    "@grammyjs/storage-denokv@2.6.0": {
+      "integrity": "53308b614ad3aaa39e124e8df2b80408f02f2c5e986e4ba7b7d89002c790e018",
+      "dependencies": [
+        "npm:grammy@1"
       ]
     },
     "@std/assert@0.217.0": {
@@ -378,6 +387,7 @@
   },
   "workspace": {
     "dependencies": [
+      "jsr:@grammyjs/storage-denokv@^2.6.0",
       "npm:@grammyjs/auto-retry@^2.0.2",
       "npm:@grammyjs/menu@^1.4.0",
       "npm:@grammyjs/runner@^2.0.3",

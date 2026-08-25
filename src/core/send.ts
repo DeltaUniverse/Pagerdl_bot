@@ -1,7 +1,8 @@
 import { Context, InputFile } from "grammy";
 import { InputMediaPhoto, InputMediaVideo } from "grammy/types";
-import { ChatSettings, Media, MediaItem } from "./types.ts";
+import { ChatSettings, Media } from "./types.ts";
 import { storage } from "./storage.ts";
+import { mediaCache } from "./cache.ts";
 
 /**
  * Format caption based on chat settings and media metadata.
@@ -28,7 +29,28 @@ export function formatCaption(media: Media, chatSettings: ChatSettings): string 
 }
 
 /**
+ * Helper to resolve media input as cached file_id, streaming InputFile with custom headers, or direct URL.
+ */
+function resolveMediaInput(
+  url: string,
+  headers?: Record<string, string>,
+  filename = "media.mp4"
+): string | InputFile {
+  if (headers && Object.keys(headers).length > 0) {
+    return new InputFile(async () => {
+      const res = await fetch(url, { headers });
+      if (!res.ok || !res.body) {
+        throw new Error(`Failed to stream media from ${url} (HTTP ${res.status})`);
+      }
+      return res.body;
+    }, filename);
+  }
+  return url;
+}
+
+/**
  * Send extracted media to the chat according to chatSettings and media structure.
+ * Utilizes Deno KV file_id caching for lightning-fast repeated deliveries.
  */
 export async function sendMedia(
   ctx: Context,
@@ -54,8 +76,15 @@ export async function sendMedia(
       throw new Error("No media formats available for item");
     }
 
+    // Check cached Telegram file_id
+    const cached = await mediaCache.getFileId(format.url);
+
     if (format.type === "video") {
-      await ctx.replyWithVideo(format.url, {
+      const mediaSource = cached
+        ? cached.fileId
+        : resolveMediaInput(format.url, format.headers, "video.mp4");
+
+      const msg = await ctx.replyWithVideo(mediaSource, {
         caption,
         parse_mode: "HTML",
         supports_streaming: true,
@@ -65,23 +94,42 @@ export async function sendMedia(
         disable_notification: silent,
         reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
       });
+
+      if (!cached && msg.video?.file_id) {
+        mediaCache.setFileId(format.url, msg.video.file_id, "video").catch(() => {});
+      }
       storage.incrementDownloads();
       return;
     }
 
     if (format.type === "photo") {
-      await ctx.replyWithPhoto(format.url, {
+      const mediaSource = cached
+        ? cached.fileId
+        : resolveMediaInput(format.url, format.headers, "photo.jpg");
+
+      const msg = await ctx.replyWithPhoto(mediaSource, {
         caption,
         parse_mode: "HTML",
         disable_notification: silent,
         reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
       });
+
+      if (!cached && msg.photo && msg.photo.length > 0) {
+        const largestPhoto = msg.photo[msg.photo.length - 1];
+        if (largestPhoto?.file_id) {
+          mediaCache.setFileId(format.url, largestPhoto.file_id, "photo").catch(() => {});
+        }
+      }
       storage.incrementDownloads();
       return;
     }
 
     if (format.type === "audio") {
-      await ctx.replyWithAudio(format.url, {
+      const mediaSource = cached
+        ? cached.fileId
+        : resolveMediaInput(format.url, format.headers, "audio.mp3");
+
+      const msg = await ctx.replyWithAudio(mediaSource, {
         caption,
         title: media.title,
         performer: media.author,
@@ -90,17 +138,29 @@ export async function sendMedia(
         disable_notification: silent,
         reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
       });
+
+      if (!cached && msg.audio?.file_id) {
+        mediaCache.setFileId(format.url, msg.audio.file_id, "audio").catch(() => {});
+      }
       storage.incrementDownloads();
       return;
     }
 
     // Default to document
-    await ctx.replyWithDocument(format.url, {
+    const mediaSource = cached
+      ? cached.fileId
+      : resolveMediaInput(format.url, format.headers, "file.bin");
+
+    const msg = await ctx.replyWithDocument(mediaSource, {
       caption,
       parse_mode: "HTML",
       disable_notification: silent,
       reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
     });
+
+    if (!cached && msg.document?.file_id) {
+      mediaCache.setFileId(format.url, msg.document.file_id, "document").catch(() => {});
+    }
     storage.incrementDownloads();
     return;
   }
@@ -123,10 +183,19 @@ export async function sendMedia(
       const isFirstItemInFirstChunk = i === 0 && idx === 0;
       const itemCaption = isFirstItemInFirstChunk ? caption : undefined;
 
+      const cached = await mediaCache.getFileId(format.url);
+      const mediaSource = cached
+        ? cached.fileId
+        : resolveMediaInput(
+            format.url,
+            format.headers,
+            format.type === "video" ? `video_${idx}.mp4` : `photo_${idx}.jpg`
+          );
+
       if (format.type === "video") {
         mediaGroup.push({
           type: "video",
-          media: format.url,
+          media: mediaSource,
           caption: itemCaption,
           parse_mode: "HTML",
           supports_streaming: true,
@@ -137,7 +206,7 @@ export async function sendMedia(
       } else {
         mediaGroup.push({
           type: "photo",
-          media: format.url,
+          media: mediaSource,
           caption: itemCaption,
           parse_mode: "HTML",
         });
@@ -149,14 +218,14 @@ export async function sendMedia(
         // Single item fallback
         const single = mediaGroup[0];
         if (single.type === "video") {
-          await ctx.replyWithVideo(single.media as string, {
+          await ctx.replyWithVideo(single.media, {
             caption: single.caption,
             parse_mode: "HTML",
             disable_notification: silent,
             reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
           });
         } else {
-          await ctx.replyWithPhoto(single.media as string, {
+          await ctx.replyWithPhoto(single.media, {
             caption: single.caption,
             parse_mode: "HTML",
             disable_notification: silent,
@@ -164,10 +233,27 @@ export async function sendMedia(
           });
         }
       } else {
-        await ctx.replyWithMediaGroup(mediaGroup, {
+        const sentMessages = await ctx.replyWithMediaGroup(mediaGroup, {
           disable_notification: silent,
           reply_parameters: i === 0 && replyToMessageId ? { message_id: replyToMessageId } : undefined,
         });
+
+        if (Array.isArray(sentMessages)) {
+          for (let mIdx = 0; mIdx < sentMessages.length; mIdx++) {
+            const m = sentMessages[mIdx] as Record<string, any>;
+            const fmt = chunk[mIdx]?.formats[0];
+            if (fmt && m) {
+              if (m.video?.file_id) {
+                mediaCache.setFileId(fmt.url, m.video.file_id, "video").catch(() => {});
+              } else if (Array.isArray(m.photo) && m.photo.length > 0) {
+                const largest = m.photo[m.photo.length - 1];
+                if (largest?.file_id) {
+                  mediaCache.setFileId(fmt.url, largest.file_id, "photo").catch(() => {});
+                }
+              }
+            }
+          }
+        }
       }
       storage.incrementDownloads();
     }

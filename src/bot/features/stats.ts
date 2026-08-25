@@ -1,6 +1,7 @@
 import { Composer } from "grammy";
 import { MyContext } from "../context.ts";
 import { storage } from "../../core/storage.ts";
+import { mediaCache } from "../../core/cache.ts";
 import { config } from "../../config.ts";
 
 export const statsFeature = new Composer<MyContext>();
@@ -21,12 +22,17 @@ function formatUptime(ms: number): string {
 
 statsFeature.command("stats", async (ctx) => {
   const stats = storage.getStats();
-  const runtime = config.isDeno ? "Deno Serverless (V8/Rust)" : "Node.js (LTS)";
+  const cacheStats = mediaCache.getStats();
+  const runtime = config.isDeno ? "Deno v2 (Native SQLite/KV Engine)" : "Node.js (In-Memory)";
+  const dbStatus = stats.isDbActive ? "🟢 Connected (Deno KV ACID Store)" : "🟡 In-Memory Fallback";
 
   const text = ctx.t("stats_title", {
     uptime: formatUptime(stats.uptimeMs),
     total_downloads: stats.totalDownloads,
     active_chats: stats.activeChats,
+    db_status: dbStatus,
+    cache_hits: cacheStats.hits,
+    cache_misses: cacheStats.misses,
     runtime,
     grammy_version: "v1.35.0+",
   });

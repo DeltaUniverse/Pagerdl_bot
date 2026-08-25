@@ -1,8 +1,10 @@
 import { Bot, session } from "grammy";
 import { autoRetry } from "@grammyjs/auto-retry";
+import { DenoKVAdapter } from "@grammyjs/storage-denokv";
 import { MyContext } from "./context.ts";
 import { config } from "../config.ts";
 import { handleError } from "../core/errors.ts";
+import { getKvSync } from "../core/kv.ts";
 
 // Middlewares
 import { loggerMiddleware } from "./middlewares/logger.ts";
@@ -35,11 +37,16 @@ export function createBot(token = config.botToken): Bot<MyContext> {
   // 2. Core Middlewares
   bot.use(loggerMiddleware);
   bot.use(whitelistMiddleware);
+
+  // Session storage backed by Deno KV if active, else in-memory
+  const kv = getKvSync();
   bot.use(
     session({
       initial: () => ({}),
+      storage: kv ? new DenoKVAdapter(kv) : undefined,
     })
   );
+
   bot.use(chatTrackerMiddleware);
   bot.use(onlyForYouMiddleware);
   bot.use(ephemMiddleware);

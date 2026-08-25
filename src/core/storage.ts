@@ -1,5 +1,6 @@
 import { ChatSettings } from "./types.ts";
 import { config } from "../config.ts";
+import { getKv, getKvSync } from "./kv.ts";
 
 class StorageManager {
   private chatSettings = new Map<number, ChatSettings>();
@@ -7,6 +8,55 @@ class StorageManager {
     totalDownloads: 0,
     startTime: Date.now(),
   };
+  private isInitialized = false;
+
+  /**
+   * Warm up and sync storage with Deno KV on startup.
+   */
+  async init(): Promise<void> {
+    if (this.isInitialized) return;
+    const kv = await getKv();
+
+    if (kv) {
+      try {
+        // Load global stats
+        const dlRes = await kv.get<bigint | number>(["stats", "totalDownloads"]);
+        if (dlRes && dlRes.value != null) {
+          this.stats.totalDownloads = Number(dlRes.value);
+        }
+
+        // Load all saved chat settings
+        const iter = kv.list<ChatSettings>({ prefix: ["settings"] });
+        let count = 0;
+        for await (const entry of iter) {
+          if (entry.value && typeof entry.value.chatId === "number") {
+            this.chatSettings.set(entry.value.chatId, entry.value);
+            count++;
+          }
+        }
+        console.log(`🗄️ [Deno KV] Preloaded ${count} chat settings and total downloads (${this.stats.totalDownloads}).`);
+      } catch (err) {
+        console.warn("⚠️ [Deno KV] Error preloading data:", err);
+      }
+    }
+
+    this.isInitialized = true;
+  }
+
+  /**
+   * Asynchronously persist chat settings to Deno KV.
+   */
+  private async persistChatSettings(settings: ChatSettings): Promise<void> {
+    const kv = getKvSync() || (await getKv());
+    if (!kv) return;
+
+    try {
+      await kv.set(["settings", settings.chatId], settings);
+      await kv.set(["active_chats", settings.chatId], Date.now());
+    } catch (err) {
+      console.warn(`⚠️ [Deno KV] Failed to persist settings for chat ${settings.chatId}:`, err);
+    }
+  }
 
   /**
    * Get settings for a given chat ID, or create defaults.
@@ -27,6 +77,7 @@ class StorageManager {
         updatedAt: Date.now(),
       };
       this.chatSettings.set(chatId, settings);
+      this.persistChatSettings(settings).catch(() => {});
     }
     return settings;
   }
@@ -42,6 +93,7 @@ class StorageManager {
       updatedAt: Date.now(),
     };
     this.chatSettings.set(chatId, updated);
+    this.persistChatSettings(updated).catch(() => {});
     return updated;
   }
 
@@ -53,6 +105,7 @@ class StorageManager {
     settings[key] = !settings[key];
     settings.updatedAt = Date.now();
     this.chatSettings.set(chatId, settings);
+    this.persistChatSettings(settings).catch(() => {});
     return settings[key];
   }
 
@@ -72,14 +125,30 @@ class StorageManager {
     }
     settings.updatedAt = Date.now();
     this.chatSettings.set(chatId, settings);
+    this.persistChatSettings(settings).catch(() => {});
     return isDisabled;
   }
 
   /**
-   * Increment download counter.
+   * Increment download counter with atomic persistence in Deno KV.
    */
   incrementDownloads(): void {
     this.stats.totalDownloads++;
+
+    const kv = getKvSync();
+    if (kv) {
+      try {
+        // @ts-ignore: Deno global
+        if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
+          // @ts-ignore: Deno global
+          kv.atomic().mutate({ type: "sum", key: ["stats", "totalDownloads"], value: new Deno.KvU64(1n) }).commit().catch(() => {});
+        } else {
+          kv.set(["stats", "totalDownloads"], this.stats.totalDownloads).catch(() => {});
+        }
+      } catch {
+        // Ignore background counter errors
+      }
+    }
   }
 
   /**
@@ -91,6 +160,7 @@ class StorageManager {
       activeChats: this.chatSettings.size,
       uptimeMs: Date.now() - this.stats.startTime,
       startTime: this.stats.startTime,
+      isDbActive: !!getKvSync(),
     };
   }
 }

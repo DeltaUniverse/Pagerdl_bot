@@ -1,5 +1,13 @@
-import { Extractor, ExtractorContext, Media, MediaFormat, MediaItem } from "../core/types.ts";
-import { createMedia, createVideoMedia, fetchJson, fetchLocation, request } from "./base.ts";
+import { Extractor, ExtractorContext, Media, MediaItem } from "../core/types.ts";
+import { createMedia, createVideoMedia, fetchJson, fetchLocation, request, DEFAULT_USER_AGENT } from "./base.ts";
+
+function ensureAbsoluteUrl(url?: string, base = "https://www.tikwm.com"): string | undefined {
+  if (!url) return undefined;
+  const trimmed = url.trim();
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
+  if (trimmed.startsWith("/")) return `${base}${trimmed}`;
+  return `${base}/${trimmed}`;
+}
 
 export const tiktokExtractor: Extractor = {
   id: "tiktok",
@@ -17,13 +25,14 @@ export const tiktokExtractor: Extractor = {
       targetUrl = await fetchLocation(targetUrl);
     }
 
-    // 2. Extract item ID
-    const match = targetUrl.match(/\/(video|photo|v|p)\/(\d+)/i);
-    const videoId = match ? match[2] : null;
+    const standardHeaders = {
+      "User-Agent": DEFAULT_USER_AGENT,
+      "Referer": "https://www.tikwm.com/",
+    };
 
     // Try Method A: Free public TikWM API for high quality watermark-free video & slideshow
     try {
-      ctx.log(`Fetching TikTok metadata via public API for ${targetUrl}...`);
+      ctx.log(`Fetching TikTok metadata via TikWM API for ${targetUrl}...`);
       const apiUrl = `https://www.tikwm.com/api/?url=${encodeURIComponent(targetUrl)}&count=12&cursor=0&web=1&hd=1`;
       const data = await fetchJson<{
         code: number;
@@ -46,6 +55,7 @@ export const tiktokExtractor: Extractor = {
       if (data && data.code === 0 && data.data) {
         const item = data.data;
         const author = `${item.author.nickname} (@${item.author.unique_id})`;
+        const thumbnail = ensureAbsoluteUrl(item.cover);
 
         // Check if image slideshow
         if (item.images && item.images.length > 0) {
@@ -54,7 +64,8 @@ export const tiktokExtractor: Extractor = {
             formats: [
               {
                 type: "photo",
-                url: imgUrl,
+                url: ensureAbsoluteUrl(imgUrl) || imgUrl,
+                headers: standardHeaders,
               },
             ],
           }));
@@ -64,22 +75,27 @@ export const tiktokExtractor: Extractor = {
             extractorId: "tiktok",
             caption: item.title,
             author,
-            thumbnail: item.cover,
+            thumbnail,
             items: mediaItems,
           });
         }
 
         // Single Video
-        const videoUrl = item.hdplay || item.play;
-        return createVideoMedia({
-          url: targetUrl,
-          extractorId: "tiktok",
-          videoUrl,
-          caption: item.title,
-          author,
-          thumbnail: item.cover,
-          duration: item.duration,
-        });
+        const rawVideoUrl = item.hdplay || item.play;
+        const videoUrl = ensureAbsoluteUrl(rawVideoUrl);
+
+        if (videoUrl) {
+          return createVideoMedia({
+            url: targetUrl,
+            extractorId: "tiktok",
+            videoUrl,
+            caption: item.title,
+            author,
+            thumbnail,
+            duration: item.duration,
+            headers: standardHeaders,
+          });
+        }
       }
     } catch (err) {
       ctx.warn(`TikWM API failed: ${err instanceof Error ? err.message : String(err)}, trying HTML parse...`);
@@ -89,7 +105,7 @@ export const tiktokExtractor: Extractor = {
     try {
       const res = await request(targetUrl, {
         headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          "User-Agent": DEFAULT_USER_AGENT,
         },
       });
       const html = await res.text();

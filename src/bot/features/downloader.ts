@@ -3,6 +3,7 @@ import { MyContext } from "../context.ts";
 import { extractMedia, findExtractor } from "../../extractors/index.ts";
 import { downloadQueue } from "../../core/queue.ts";
 import { sendMedia } from "../../core/send.ts";
+import { mediaCache } from "../../core/cache.ts";
 
 export const downloaderFeature = new Composer<MyContext>();
 
@@ -75,12 +76,19 @@ downloaderFeature.on("message:text", async (ctx, next) => {
 
   try {
     await downloadQueue.add(async () => {
-      await status.update(ctx.t("ephem_processing"));
+      // 1. Check Deno KV Media Cache
+      let media = await mediaCache.getMedia(url);
 
-      const result = await extractMedia(url, ctx.chatSettings);
-      if (!result || !result.media) {
-        await status.error(ctx.t("err_unavailable"));
-        return;
+      if (!media) {
+        await status.update(ctx.t("ephem_processing"));
+        const result = await extractMedia(url, ctx.chatSettings);
+        if (!result || !result.media) {
+          await status.error(ctx.t("err_unavailable"));
+          return;
+        }
+        media = result.media;
+        // Cache media metadata for 1 hour
+        mediaCache.setMedia(url, media).catch(() => {});
       }
 
       await status.update(ctx.t("ephem_uploading"));
@@ -88,7 +96,7 @@ downloaderFeature.on("message:text", async (ctx, next) => {
       const isGroup = ctx.chat.type === "group" || ctx.chat.type === "supergroup";
       const replyToId = isGroup && !ctx.chatSettings.deleteLinks ? ctx.message.message_id : undefined;
 
-      await sendMedia(ctx, result.media, ctx.chatSettings, replyToId);
+      await sendMedia(ctx, media, ctx.chatSettings, replyToId);
 
       // If deleteLinks is enabled and in group, delete original user message
       if (isGroup && ctx.chatSettings.deleteLinks) {

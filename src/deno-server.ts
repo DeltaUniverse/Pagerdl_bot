@@ -1,6 +1,15 @@
 import { webhookCallback } from "grammy";
 import { createBot } from "./bot/index.ts";
 import { config } from "./config.ts";
+import { getKv } from "./core/kv.ts";
+import { storage } from "./core/storage.ts";
+import { mediaCache } from "./core/cache.ts";
+import { setupCronTasks } from "./core/cron.ts";
+
+// Initialize Deno KV database & cache before starting bot
+await getKv();
+await storage.init();
+setupCronTasks();
 
 const bot = createBot();
 
@@ -23,11 +32,18 @@ if (typeof Deno !== "undefined" && typeof Deno.serve === "function") {
 
     // Health check endpoint
     if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
+      const stats = storage.getStats();
+      const cacheStats = mediaCache.getStats();
+
       return new Response(
         JSON.stringify({
           name: "Pagerdl",
           status: "healthy",
-          runtime: "Deno Serverless",
+          runtime: "Deno v2 (Serverless)",
+          database: stats.isDbActive ? "Deno KV (ACID)" : "In-Memory",
+          downloads: stats.totalDownloads,
+          activeChats: stats.activeChats,
+          cache: cacheStats,
           timestamp: new Date().toISOString(),
         }),
         {
