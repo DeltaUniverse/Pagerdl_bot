@@ -7,7 +7,8 @@
     "start": "deno run --sloppy-imports --allow-net --allow-env --allow-read --allow-write src/index.ts",
     "dev": "deno run --sloppy-imports --watch --allow-net --allow-env --allow-read --allow-write src/index.ts",
     "serverless": "deno run --sloppy-imports --allow-net --allow-env src/deno-server.ts",
-    "deploy": "deno run --sloppy-imports --allow-net --allow-env --allow-read --allow-run deploy.ts",
+    "deploy": "deno run --allow-net --allow-env --allow-read scripts/deploy-v2.ts",
+    "deploy:v2": "deno run --allow-net --allow-env --allow-read scripts/deploy-v2.ts",
     "check": "deno check --sloppy-imports src/**/*.ts"
   },
   "imports": {
