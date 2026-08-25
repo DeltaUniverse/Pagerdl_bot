@@ -1,8 +1,8 @@
 import { Composer } from "grammy";
-import { MyContext } from "../context.js";
-import { extractMedia, findExtractor } from "../../extractors/index.js";
-import { downloadQueue } from "../../core/queue.js";
-import { sendMedia } from "../../core/send.js";
+import { MyContext } from "../context.ts";
+import { extractMedia, findExtractor } from "../../extractors/index.ts";
+import { downloadQueue } from "../../core/queue.ts";
+import { sendMedia } from "../../core/send.ts";
 
 export const downloaderFeature = new Composer<MyContext>();
 

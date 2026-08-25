@@ -1,7 +1,7 @@
 import { Middleware } from "grammy";
-import { MyContext } from "../context.js";
-import { config } from "../../config.js";
-import { t } from "../../localization/index.js";
+import { MyContext } from "../context.ts";
+import { config } from "../../config.ts";
+import { t } from "../../localization/index.ts";
 
 export const ONLY_FOR_YOU_PREFIX = "ofy";
 

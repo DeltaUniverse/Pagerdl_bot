@@ -1,5 +1,5 @@
-import { Extractor, ExtractorContext, Media, MediaFormat, MediaItem } from "../core/types.js";
-import { createMedia, createVideoMedia, fetchJson, fetchLocation, request } from "./base.js";
+import { Extractor, ExtractorContext, Media, MediaFormat, MediaItem } from "../core/types.ts";
+import { createMedia, createVideoMedia, fetchJson, fetchLocation, request } from "./base.ts";
 
 export const tiktokExtractor: Extractor = {
   id: "tiktok",

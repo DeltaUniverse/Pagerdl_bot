@@ -1,7 +1,7 @@
 import { Composer } from "grammy";
-import { MyContext } from "../context.js";
-import { storage } from "../../core/storage.js";
-import { config } from "../../config.js";
+import { MyContext } from "../context.ts";
+import { storage } from "../../core/storage.ts";
+import { config } from "../../config.ts";
 
 export const statsFeature = new Composer<MyContext>();
 

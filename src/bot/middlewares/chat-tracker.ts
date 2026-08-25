@@ -1,7 +1,7 @@
 import { Middleware } from "grammy";
-import { MyContext } from "../context.js";
-import { storage } from "../../core/storage.js";
-import { t, MessageKey } from "../../localization/index.js";
+import { MyContext } from "../context.ts";
+import { storage } from "../../core/storage.ts";
+import { t, MessageKey } from "../../localization/index.ts";
 
 export const chatTrackerMiddleware: Middleware<MyContext> = async (ctx, next) => {
   if (ctx.chat) {

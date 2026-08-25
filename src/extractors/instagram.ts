@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
-import { Extractor, ExtractorContext, Media, MediaFormat, MediaItem } from "../core/types.js";
-import { createMedia } from "./base.js";
+import { Extractor, ExtractorContext, Media, MediaFormat, MediaItem } from "../core/types.ts";
+import { createMedia } from "./base.ts";
 
 // ==============================================================================
 // Constants & Configuration

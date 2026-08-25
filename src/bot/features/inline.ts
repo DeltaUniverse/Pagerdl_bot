@@ -1,7 +1,7 @@
 import { Composer, InlineQueryResultBuilder } from "grammy";
-import { MyContext } from "../context.js";
-import { extractMedia, findExtractor } from "../../extractors/index.js";
-import { formatCaption } from "../../core/send.js";
+import { MyContext } from "../context.ts";
+import { extractMedia, findExtractor } from "../../extractors/index.ts";
+import { formatCaption } from "../../core/send.ts";
 
 export const inlineFeature = new Composer<MyContext>();
 

@@ -1,5 +1,5 @@
-import { Extractor, ExtractorContext, Media, MediaFormat, MediaItem } from "../core/types.js";
-import { createMedia, createVideoMedia, fetchJson } from "./base.js";
+import { Extractor, ExtractorContext, Media, MediaFormat, MediaItem } from "../core/types.ts";
+import { createMedia, createVideoMedia, fetchJson } from "./base.ts";
 
 export const twitterExtractor: Extractor = {
   id: "twitter",

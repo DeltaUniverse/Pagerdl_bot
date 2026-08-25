@@ -1,6 +1,6 @@
 import { webhookCallback } from "grammy";
-import { createBot } from "./bot/index.js";
-import { config } from "./config.js";
+import { createBot } from "./bot/index.ts";
+import { config } from "./config.ts";
 
 const bot = createBot();
 

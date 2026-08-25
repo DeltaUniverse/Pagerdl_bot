@@ -1,5 +1,5 @@
-import { ChatSettings } from "./types.js";
-import { config } from "../config.js";
+import { ChatSettings } from "./types.ts";
+import { config } from "../config.ts";
 
 class StorageManager {
   private chatSettings = new Map<number, ChatSettings>();

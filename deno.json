@@ -4,12 +4,12 @@
   "exports": "./src/index.ts",
   "nodeModulesDir": "auto",
   "tasks": {
-    "start": "deno run --sloppy-imports --allow-net --allow-env --allow-read --allow-write src/index.ts",
-    "dev": "deno run --sloppy-imports --watch --allow-net --allow-env --allow-read --allow-write src/index.ts",
-    "serverless": "deno run --sloppy-imports --allow-net --allow-env src/deno-server.ts",
+    "start": "deno run --allow-net --allow-env --allow-read --allow-write src/index.ts",
+    "dev": "deno run --watch --allow-net --allow-env --allow-read --allow-write src/index.ts",
+    "serverless": "deno run --allow-net --allow-env src/deno-server.ts",
     "deploy": "deno run --allow-net --allow-env --allow-read scripts/deploy-v2.ts",
     "deploy:v2": "deno run --allow-net --allow-env --allow-read scripts/deploy-v2.ts",
-    "check": "deno check --sloppy-imports src/**/*.ts"
+    "check": "deno check src/**/*.ts"
   },
   "imports": {
     "grammy": "npm:grammy@^1.35.0",

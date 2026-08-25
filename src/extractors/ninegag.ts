@@ -1,5 +1,5 @@
-import { Extractor, ExtractorContext, Media } from "../core/types.js";
-import { createMedia, createVideoMedia, request } from "./base.js";
+import { Extractor, ExtractorContext, Media } from "../core/types.ts";
+import { createMedia, createVideoMedia, request } from "./base.ts";
 
 export const ninegagExtractor: Extractor = {
   id: "ninegag",

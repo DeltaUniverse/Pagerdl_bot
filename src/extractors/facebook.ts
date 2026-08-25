@@ -1,5 +1,5 @@
-import { Extractor, ExtractorContext, Media } from "../core/types.js";
-import { createVideoMedia, fetchLocation, request } from "./base.js";
+import { Extractor, ExtractorContext, Media } from "../core/types.ts";
+import { createVideoMedia, fetchLocation, request } from "./base.ts";
 
 export const facebookExtractor: Extractor = {
   id: "facebook",

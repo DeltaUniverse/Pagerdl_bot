@@ -1,5 +1,5 @@
-import { Extractor, ExtractorContext, Media } from "../core/types.js";
-import { createAudioMedia, fetchJson, fetchLocation, request } from "./base.js";
+import { Extractor, ExtractorContext, Media } from "../core/types.ts";
+import { createAudioMedia, fetchJson, fetchLocation, request } from "./base.ts";
 
 export const soundcloudExtractor: Extractor = {
   id: "soundcloud",

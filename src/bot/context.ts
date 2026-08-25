@@ -1,5 +1,5 @@
 import { Context, SessionFlavor } from "grammy";
-import { ChatSettings, SessionData } from "../core/types.js";
+import { ChatSettings, SessionData } from "../core/types.ts";
 
 export interface EphemStatusController {
   update: (text: string) => Promise<void>;

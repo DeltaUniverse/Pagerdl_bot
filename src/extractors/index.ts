@@ -1,14 +1,14 @@
-import { ChatSettings, Extractor, ExtractorContext, Media } from "../core/types.js";
-import { tiktokExtractor } from "./tiktok.js";
-import { instagramExtractor } from "./instagram.js";
-import { twitterExtractor } from "./twitter.js";
-import { youtubeExtractor } from "./youtube.js";
-import { redditExtractor } from "./reddit.js";
-import { facebookExtractor } from "./facebook.js";
-import { pinterestExtractor } from "./pinterest.js";
-import { soundcloudExtractor } from "./soundcloud.js";
-import { threadsExtractor } from "./threads.js";
-import { ninegagExtractor } from "./ninegag.js";
+import { ChatSettings, Extractor, ExtractorContext, Media } from "../core/types.ts";
+import { tiktokExtractor } from "./tiktok.ts";
+import { instagramExtractor } from "./instagram.ts";
+import { twitterExtractor } from "./twitter.ts";
+import { youtubeExtractor } from "./youtube.ts";
+import { redditExtractor } from "./reddit.ts";
+import { facebookExtractor } from "./facebook.ts";
+import { pinterestExtractor } from "./pinterest.ts";
+import { soundcloudExtractor } from "./soundcloud.ts";
+import { threadsExtractor } from "./threads.ts";
+import { ninegagExtractor } from "./ninegag.ts";
 
 export const extractors: Extractor[] = [
   tiktokExtractor,

@@ -1,5 +1,5 @@
 import { Middleware } from "grammy";
-import { MyContext } from "../context.js";
+import { MyContext } from "../context.ts";
 
 export const loggerMiddleware: Middleware<MyContext> = async (ctx, next) => {
   const start = Date.now();

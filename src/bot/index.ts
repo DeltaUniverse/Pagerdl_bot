@@ -1,23 +1,23 @@
 import { Bot, session } from "grammy";
 import { autoRetry } from "@grammyjs/auto-retry";
-import { MyContext } from "./context.js";
-import { config } from "../config.js";
-import { handleError } from "../core/errors.js";
+import { MyContext } from "./context.ts";
+import { config } from "../config.ts";
+import { handleError } from "../core/errors.ts";
 
 // Middlewares
-import { loggerMiddleware } from "./middlewares/logger.js";
-import { whitelistMiddleware } from "./middlewares/whitelist.js";
-import { chatTrackerMiddleware } from "./middlewares/chat-tracker.js";
-import { onlyForYouMiddleware } from "./middlewares/only-for-you.js";
-import { ephemMiddleware } from "./middlewares/ephem.js";
+import { loggerMiddleware } from "./middlewares/logger.ts";
+import { whitelistMiddleware } from "./middlewares/whitelist.ts";
+import { chatTrackerMiddleware } from "./middlewares/chat-tracker.ts";
+import { onlyForYouMiddleware } from "./middlewares/only-for-you.ts";
+import { ephemMiddleware } from "./middlewares/ephem.ts";
 
 // Features
-import { startFeature } from "./features/start.js";
-import { settingsFeature } from "./features/settings.js";
-import { extractorsFeature } from "./features/extractors.js";
-import { statsFeature } from "./features/stats.js";
-import { inlineFeature } from "./features/inline.js";
-import { downloaderFeature } from "./features/downloader.js";
+import { startFeature } from "./features/start.ts";
+import { settingsFeature } from "./features/settings.ts";
+import { extractorsFeature } from "./features/extractors.ts";
+import { statsFeature } from "./features/stats.ts";
+import { inlineFeature } from "./features/inline.ts";
+import { downloaderFeature } from "./features/downloader.ts";
 
 export function createBot(token = config.botToken): Bot<MyContext> {
   const bot = new Bot<MyContext>(token, {

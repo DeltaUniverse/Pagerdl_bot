@@ -1,8 +1,8 @@
 import { Composer, InlineKeyboard } from "grammy";
-import { MyContext } from "../context.js";
-import { storage } from "../../core/storage.js";
-import { getAllExtractors } from "../../extractors/index.js";
-import { isAdmin, onlyForYouData } from "../middlewares/only-for-you.js";
+import { MyContext } from "../context.ts";
+import { storage } from "../../core/storage.ts";
+import { getAllExtractors } from "../../extractors/index.ts";
+import { isAdmin, onlyForYouData } from "../middlewares/only-for-you.ts";
 
 export const settingsFeature = new Composer<MyContext>();
 

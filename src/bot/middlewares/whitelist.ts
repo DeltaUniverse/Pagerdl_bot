@@ -1,6 +1,6 @@
 import { Middleware } from "grammy";
-import { MyContext } from "../context.js";
-import { config } from "../../config.js";
+import { MyContext } from "../context.ts";
+import { config } from "../../config.ts";
 
 export const whitelistMiddleware: Middleware<MyContext> = async (ctx, next) => {
   if (!config.whitelistEnabled) {

@@ -1,6 +1,6 @@
 import { Middleware } from "grammy";
-import { MyContext, EphemManager, EphemStatusController } from "../context.js";
-import { config } from "../../config.js";
+import { MyContext, EphemManager, EphemStatusController } from "../context.ts";
+import { config } from "../../config.ts";
 
 /**
  * Ephemeral message manager middleware ("Ephem").

@@ -1,7 +1,7 @@
 import { Context, InputFile } from "grammy";
 import { InputMediaPhoto, InputMediaVideo } from "grammy/types";
-import { ChatSettings, Media, MediaItem } from "./types.js";
-import { storage } from "./storage.js";
+import { ChatSettings, Media, MediaItem } from "./types.ts";
+import { storage } from "./storage.ts";
 
 /**
  * Format caption based on chat settings and media metadata.

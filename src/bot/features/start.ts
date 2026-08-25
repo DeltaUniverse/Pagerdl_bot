@@ -1,6 +1,6 @@
 import { Composer, InlineKeyboard } from "grammy";
-import { MyContext } from "../context.js";
-import { onlyForYouData } from "../middlewares/only-for-you.js";
+import { MyContext } from "../context.ts";
+import { onlyForYouData } from "../middlewares/only-for-you.ts";
 
 export const startFeature = new Composer<MyContext>();
 

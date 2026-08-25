@@ -1,6 +1,6 @@
 import { BotError, GrammyError, HttpError } from "grammy";
-import { MyContext } from "../bot/context.js";
-import { t } from "../localization/index.js";
+import { MyContext } from "../bot/context.ts";
+import { t } from "../localization/index.ts";
 
 /**
  * Handle errors gracefully, report to console and notify user if appropriate.

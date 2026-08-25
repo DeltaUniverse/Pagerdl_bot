@@ -1,7 +1,7 @@
 import { Composer, InlineKeyboard } from "grammy";
-import { MyContext } from "../context.js";
-import { getAllExtractors } from "../../extractors/index.js";
-import { onlyForYouData } from "../middlewares/only-for-you.js";
+import { MyContext } from "../context.ts";
+import { getAllExtractors } from "../../extractors/index.ts";
+import { onlyForYouData } from "../middlewares/only-for-you.ts";
 
 export const extractorsFeature = new Composer<MyContext>();
 
