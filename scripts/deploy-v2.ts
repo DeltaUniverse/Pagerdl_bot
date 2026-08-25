@@ -75,7 +75,15 @@ async function ensureAppExists() {
         Authorization: `Bearer ${TOKEN}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ name: APP_NAME }),
+      body: JSON.stringify({
+        name: APP_NAME,
+        config: {
+          runtime: {
+            type: "dynamic",
+            entrypoint: "src/deno-server.ts",
+          },
+        },
+      }),
     });
 
     if (!createRes.ok) {
@@ -86,9 +94,6 @@ async function ensureAppExists() {
     }
   } else if (res.ok) {
     console.log(`✅ App "${APP_NAME}" is active.`);
-  } else {
-    const errText = await res.text();
-    console.warn(`⚠️ App check note (${res.status}): ${errText}`);
   }
 }
 
@@ -153,7 +158,27 @@ async function deploy() {
   const deployJson = JSON.parse(responseText);
   console.log(`Deployment ID: ${deployJson.id} (Status: ${deployJson.status})`);
 
-  const appUrl = `https://${APP_NAME}.deno.dev`;
+  // Wait for revision to be assigned live hostnames
+  console.log("⏳ Resolving live production domain...");
+  let liveHostname = "";
+  for (let i = 0; i < 10; i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    try {
+      const revRes = await fetch(`https://api.deno.com/v2/revisions/${deployJson.id}`, {
+        headers: { Authorization: `Bearer ${TOKEN}` },
+      });
+      if (revRes.ok) {
+        const revData = await revRes.json();
+        const prod = revData.timelines?.find((t: any) => t.context === "Production" || t.name === "Production");
+        if (prod?.hostnames?.[0]) {
+          liveHostname = prod.hostnames[0];
+          break;
+        }
+      }
+    } catch {}
+  }
+
+  const appUrl = liveHostname ? `https://${liveHostname}` : `https://${APP_NAME}.pagerone.deno.net`;
   console.log(`\n🎉 Your app is live at: ${appUrl}`);
 
   if (BOT_TOKEN) {
