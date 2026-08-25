@@ -2,6 +2,7 @@
   "name": "pagerdl",
   "version": "1.0.0",
   "exports": "./src/index.ts",
+  "nodeModulesDir": "auto",
   "tasks": {
     "start": "deno run --sloppy-imports --allow-net --allow-env --allow-read --allow-write src/index.ts",
     "dev": "deno run --sloppy-imports --watch --allow-net --allow-env --allow-read --allow-write src/index.ts",

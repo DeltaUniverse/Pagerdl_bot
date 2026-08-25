@@ -21,6 +21,9 @@ jobs:
         with:
           deno-version: v2.x
 
+      - name: 📦 Cache & Install Dependencies
+        run: deno install
+
       - name: 🔍 Typecheck & Validate
         run: deno task check
 
