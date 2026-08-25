@@ -1,5 +1,6 @@
 import path from "node:path";
 import fs from "node:fs";
+import { config } from "../src/config.ts";
 
 /**
  * Pagerdl Deno Deploy API v2 Deployment Script
@@ -8,13 +9,14 @@ import fs from "node:fs";
 
 const APP_NAME = Deno.env.get("DENO_APP_NAME") || "pagerbot";
 const TOKEN = Deno.env.get("DENO_DEPLOY_TOKEN") || "";
-const BOT_TOKEN = Deno.env.get("BOT_TOKEN") || "";
+const BOT_TOKEN = config.botToken || Deno.env.get("BOT_TOKEN") || "";
 
 console.log("=================================================");
 console.log("   🦕 Pagerdl Deno Deploy API v2 Deployer        ");
 console.log("=================================================");
 console.log(`App Name:         ${APP_NAME}`);
 console.log(`Entrypoint:       src/deno-server.ts`);
+console.log(`Telegram Bot:     ${BOT_TOKEN ? "Configured (" + BOT_TOKEN.slice(0, 8) + "...)" : "❌ MISSING"}`);
 console.log(`Auth Token:       ${TOKEN ? "Configured (" + TOKEN.slice(0, 7) + "...)" : "❌ MISSING"}`);
 console.log("=================================================\n");
 
@@ -121,6 +123,10 @@ async function deploy() {
   };
 
   if (BOT_TOKEN) {
+    payload.env_vars = [
+      { key: "BOT_TOKEN", value: BOT_TOKEN },
+      { key: "BOT_MODE", value: "webhook" },
+    ];
     payload.config.env = {
       BOT_TOKEN,
       BOT_MODE: "webhook",
@@ -144,7 +150,8 @@ async function deploy() {
   }
 
   console.log("✅ Deployment accepted by Deno Deploy v2 API:");
-  console.log(responseText);
+  const deployJson = JSON.parse(responseText);
+  console.log(`Deployment ID: ${deployJson.id} (Status: ${deployJson.status})`);
 
   const appUrl = `https://${APP_NAME}.deno.dev`;
   console.log(`\n🎉 Your app is live at: ${appUrl}`);
