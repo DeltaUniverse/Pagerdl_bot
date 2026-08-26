@@ -31,21 +31,42 @@ export function formatCaption(media: Media, chatSettings: ChatSettings): string 
 /**
  * Helper to resolve media input as cached file_id, streaming InputFile with custom headers, or direct URL.
  */
-function resolveMediaInput(
+export function resolveMediaInput(
   url: string,
   headers?: Record<string, string>,
   filename = "media.mp4"
 ): string | InputFile {
-  if (headers && Object.keys(headers).length > 0) {
-    return new InputFile(async () => {
-      const res = await fetch(url, { headers });
-      if (!res.ok || !res.body) {
-        throw new Error(`Failed to stream media from ${url} (HTTP ${res.status})`);
-      }
-      return res.body;
-    }, filename);
+  const needsDirectStream =
+    (headers && Object.keys(headers).length > 0) ||
+    url.includes("ymcdn.org") ||
+    url.includes("googlevideo.com") ||
+    url.includes("tiktokcdn.com") ||
+    url.includes("fbcdn.net");
+
+  if (needsDirectStream) {
+    return createStreamingInputFile(url, headers, filename);
   }
   return url;
+}
+
+export function createStreamingInputFile(
+  url: string,
+  headers?: Record<string, string>,
+  filename = "media.mp4"
+): InputFile {
+  return new InputFile(async () => {
+    const defaultHeaders = {
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
+      Accept: "*/*",
+      ...headers,
+    };
+    const res = await fetch(url, { headers: defaultHeaders });
+    if (!res.ok || !res.body) {
+      throw new Error(`Failed to stream media from ${url} (HTTP ${res.status})`);
+    }
+    return res.body;
+  }, filename);
 }
 
 /**
@@ -80,89 +101,200 @@ export async function sendMedia(
     const cached = await mediaCache.getFileId(format.url);
 
     if (format.type === "video") {
-      const mediaSource = cached
+      let mediaSource = cached
         ? cached.fileId
         : resolveMediaInput(format.url, format.headers, "video.mp4");
 
-      const msg = await ctx.replyWithVideo(mediaSource, {
-        caption,
-        parse_mode: "HTML",
-        supports_streaming: true,
-        width: format.width,
-        height: format.height,
-        duration: format.duration,
-        disable_notification: silent,
-        reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
-      });
+      try {
+        const msg = await ctx.replyWithVideo(mediaSource, {
+          caption,
+          parse_mode: "HTML",
+          supports_streaming: true,
+          width: format.width,
+          height: format.height,
+          duration: format.duration,
+          disable_notification: silent,
+          reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
+        });
 
-      if (!cached && msg.video?.file_id) {
-        mediaCache.setFileId(format.url, msg.video.file_id, "video").catch(() => {});
+        if (!cached && msg.video?.file_id) {
+          mediaCache.setFileId(format.url, msg.video.file_id, "video").catch(() => {});
+        }
+        storage.incrementDownloads();
+        return;
+      } catch (err: any) {
+        // Fallback: If Telegram cannot fetch remote URL, stream directly via InputFile
+        if (
+          typeof mediaSource === "string" &&
+          (err?.description?.includes("failed to get HTTP URL content") ||
+            err?.message?.includes("failed to get HTTP URL content") ||
+            err?.error_code === 400)
+        ) {
+          console.warn(`[SendMedia] Telegram failed to fetch URL ${format.url}. Streaming via InputFile...`);
+          const streamFile = createStreamingInputFile(format.url, format.headers, "video.mp4");
+          const msg = await ctx.replyWithVideo(streamFile, {
+            caption,
+            parse_mode: "HTML",
+            supports_streaming: true,
+            width: format.width,
+            height: format.height,
+            duration: format.duration,
+            disable_notification: silent,
+            reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
+          });
+
+          if (msg.video?.file_id) {
+            mediaCache.setFileId(format.url, msg.video.file_id, "video").catch(() => {});
+          }
+          storage.incrementDownloads();
+          return;
+        }
+        throw err;
       }
-      storage.incrementDownloads();
-      return;
     }
 
     if (format.type === "photo") {
-      const mediaSource = cached
+      let mediaSource = cached
         ? cached.fileId
         : resolveMediaInput(format.url, format.headers, "photo.jpg");
 
-      const msg = await ctx.replyWithPhoto(mediaSource, {
-        caption,
-        parse_mode: "HTML",
-        disable_notification: silent,
-        reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
-      });
+      try {
+        const msg = await ctx.replyWithPhoto(mediaSource, {
+          caption,
+          parse_mode: "HTML",
+          disable_notification: silent,
+          reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
+        });
 
-      if (!cached && msg.photo && msg.photo.length > 0) {
-        const largestPhoto = msg.photo[msg.photo.length - 1];
-        if (largestPhoto?.file_id) {
-          mediaCache.setFileId(format.url, largestPhoto.file_id, "photo").catch(() => {});
+        if (!cached && msg.photo && msg.photo.length > 0) {
+          const largestPhoto = msg.photo[msg.photo.length - 1];
+          if (largestPhoto?.file_id) {
+            mediaCache.setFileId(format.url, largestPhoto.file_id, "photo").catch(() => {});
+          }
         }
+        storage.incrementDownloads();
+        return;
+      } catch (err: any) {
+        if (
+          typeof mediaSource === "string" &&
+          (err?.description?.includes("failed to get HTTP URL content") ||
+            err?.message?.includes("failed to get HTTP URL content") ||
+            err?.error_code === 400)
+        ) {
+          console.warn(`[SendMedia] Telegram failed to fetch photo URL. Streaming via InputFile...`);
+          const streamFile = createStreamingInputFile(format.url, format.headers, "photo.jpg");
+          const msg = await ctx.replyWithPhoto(streamFile, {
+            caption,
+            parse_mode: "HTML",
+            disable_notification: silent,
+            reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
+          });
+
+          if (msg.photo && msg.photo.length > 0) {
+            const largestPhoto = msg.photo[msg.photo.length - 1];
+            if (largestPhoto?.file_id) {
+              mediaCache.setFileId(format.url, largestPhoto.file_id, "photo").catch(() => {});
+            }
+          }
+          storage.incrementDownloads();
+          return;
+        }
+        throw err;
       }
-      storage.incrementDownloads();
-      return;
     }
 
     if (format.type === "audio") {
-      const mediaSource = cached
+      let mediaSource = cached
         ? cached.fileId
         : resolveMediaInput(format.url, format.headers, "audio.mp3");
 
-      const msg = await ctx.replyWithAudio(mediaSource, {
+      try {
+        const msg = await ctx.replyWithAudio(mediaSource, {
+          caption,
+          title: media.title,
+          performer: media.author,
+          duration: format.duration,
+          parse_mode: "HTML",
+          disable_notification: silent,
+          reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
+        });
+
+        if (!cached && msg.audio?.file_id) {
+          mediaCache.setFileId(format.url, msg.audio.file_id, "audio").catch(() => {});
+        }
+        storage.incrementDownloads();
+        return;
+      } catch (err: any) {
+        if (
+          typeof mediaSource === "string" &&
+          (err?.description?.includes("failed to get HTTP URL content") ||
+            err?.message?.includes("failed to get HTTP URL content") ||
+            err?.error_code === 400)
+        ) {
+          console.warn(`[SendMedia] Telegram failed to fetch audio URL. Streaming via InputFile...`);
+          const streamFile = createStreamingInputFile(format.url, format.headers, "audio.mp3");
+          const msg = await ctx.replyWithAudio(streamFile, {
+            caption,
+            title: media.title,
+            performer: media.author,
+            duration: format.duration,
+            parse_mode: "HTML",
+            disable_notification: silent,
+            reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
+          });
+
+          if (msg.audio?.file_id) {
+            mediaCache.setFileId(format.url, msg.audio.file_id, "audio").catch(() => {});
+          }
+          storage.incrementDownloads();
+          return;
+        }
+        throw err;
+      }
+    }
+
+    // Default to document
+    let mediaSource = cached
+      ? cached.fileId
+      : resolveMediaInput(format.url, format.headers, "file.bin");
+
+    try {
+      const msg = await ctx.replyWithDocument(mediaSource, {
         caption,
-        title: media.title,
-        performer: media.author,
-        duration: format.duration,
         parse_mode: "HTML",
         disable_notification: silent,
         reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
       });
 
-      if (!cached && msg.audio?.file_id) {
-        mediaCache.setFileId(format.url, msg.audio.file_id, "audio").catch(() => {});
+      if (!cached && msg.document?.file_id) {
+        mediaCache.setFileId(format.url, msg.document.file_id, "document").catch(() => {});
       }
       storage.incrementDownloads();
       return;
+    } catch (err: any) {
+      if (
+        typeof mediaSource === "string" &&
+        (err?.description?.includes("failed to get HTTP URL content") ||
+          err?.message?.includes("failed to get HTTP URL content") ||
+          err?.error_code === 400)
+      ) {
+        console.warn(`[SendMedia] Telegram failed to fetch document URL. Streaming via InputFile...`);
+        const streamFile = createStreamingInputFile(format.url, format.headers, "file.bin");
+        const msg = await ctx.replyWithDocument(streamFile, {
+          caption,
+          parse_mode: "HTML",
+          disable_notification: silent,
+          reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
+        });
+
+        if (msg.document?.file_id) {
+          mediaCache.setFileId(format.url, msg.document.file_id, "document").catch(() => {});
+        }
+        storage.incrementDownloads();
+        return;
+      }
+      throw err;
     }
-
-    // Default to document
-    const mediaSource = cached
-      ? cached.fileId
-      : resolveMediaInput(format.url, format.headers, "file.bin");
-
-    const msg = await ctx.replyWithDocument(mediaSource, {
-      caption,
-      parse_mode: "HTML",
-      disable_notification: silent,
-      reply_parameters: replyToMessageId ? { message_id: replyToMessageId } : undefined,
-    });
-
-    if (!cached && msg.document?.file_id) {
-      mediaCache.setFileId(format.url, msg.document.file_id, "document").catch(() => {});
-    }
-    storage.incrementDownloads();
-    return;
   }
 
   // 2. Multiple Items (Media Album / Group)

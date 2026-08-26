@@ -65,6 +65,10 @@ export const youtubeExtractor: Extractor = {
           caption: btchRes.title,
           author: btchRes.author ? `${btchRes.author}` : undefined,
           thumbnail: btchRes.thumbnail || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
+            "Referer": "https://youtube.com/",
+          },
         });
       }
     } catch (err) {
