@@ -77,6 +77,18 @@ class CacheManager {
       } catch {
         // Ignore background counter errors
       }
+    } else {
+      getKv().then((asyncKv) => {
+        if (asyncKv) {
+          // @ts-ignore: Deno global
+          if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
+            // @ts-ignore: Deno global
+            asyncKv.atomic().mutate({ type: "sum", key: ["stats", "cache_hits"], value: new Deno.KvU64(1n) }).commit().catch(() => {});
+          } else {
+            asyncKv.set(["stats", "cache_hits"], this.hits).catch(() => {});
+          }
+        }
+      }).catch(() => {});
     }
   }
 
@@ -95,6 +107,18 @@ class CacheManager {
       } catch {
         // Ignore background counter errors
       }
+    } else {
+      getKv().then((asyncKv) => {
+        if (asyncKv) {
+          // @ts-ignore: Deno global
+          if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
+            // @ts-ignore: Deno global
+            asyncKv.atomic().mutate({ type: "sum", key: ["stats", "cache_misses"], value: new Deno.KvU64(1n) }).commit().catch(() => {});
+          } else {
+            asyncKv.set(["stats", "cache_misses"], this.misses).catch(() => {});
+          }
+        }
+      }).catch(() => {});
     }
   }
 

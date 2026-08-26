@@ -202,18 +202,18 @@ class StorageManager {
   /**
    * Increment download counter with atomic persistence in Deno KV.
    */
-  incrementDownloads(): void {
+  async incrementDownloads(): Promise<void> {
     this.stats.totalDownloads++;
 
-    const kv = getKvSync();
+    const kv = getKvSync() || (await getKv());
     if (kv) {
       try {
         // @ts-ignore: Deno global
         if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
           // @ts-ignore: Deno global
-          kv.atomic().mutate({ type: "sum", key: ["stats", "totalDownloads"], value: new Deno.KvU64(1n) }).commit().catch(() => {});
+          await kv.atomic().mutate({ type: "sum", key: ["stats", "totalDownloads"], value: new Deno.KvU64(1n) }).commit();
         } else {
-          kv.set(["stats", "totalDownloads"], this.stats.totalDownloads).catch(() => {});
+          await kv.set(["stats", "totalDownloads"], this.stats.totalDownloads);
         }
       } catch {
         // Ignore background counter errors
