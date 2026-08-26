@@ -47,40 +47,32 @@ export async function renderStatsDashboard(_ctx?: MyContext): Promise<{ text: st
 
   // Stack table values
   const runtimeVal = config.isDeno ? "Deno v2" : "Node.js";
-  const frameworkVal = "grammY v1.45.1";
+  const frameworkVal = "grammY v1.35.0+";
 
   const text = [
-    `📊 <b>PagerDL — System Statistics</b>`,
+    `# PagerDL — System Statistics`,
     ``,
-    `▫️ <b>Runtime</b>`,
-    `<pre>`,
-    `| Mode    | Instance    | Request |`,
+    `## Runtime`,
+    `| Mode | Instance | Request |`,
     `|---|---|---:|`,
-    `| ${modeVal.padEnd(7)} | ${instanceVal.padEnd(11)} | ${reqVal.padStart(7)} |`,
-    `</pre>`,
+    `| ${modeVal} | ${instanceVal} | ${reqVal} |`,
     ``,
-    `▫️ <b>Activity</b>`,
-    `<pre>`,
+    `## Activity`,
     `| Downloads | Active Chats |`,
     `|---:|---:|`,
-    `| ${dlVal.padStart(9)} | ${chatsVal.padStart(12)} |`,
-    `</pre>`,
+    `| ${dlVal} | ${chatsVal} |`,
     ``,
-    `▫️ <b>Storage</b>`,
-    `<pre>`,
-    `| Database  | Engine         | Cache   |`,
+    `## Storage`,
+    `| Database | Engine | Cache |`,
     `|---|---|---|`,
-    `| ${dbVal.padEnd(9)} | ${engineVal.padEnd(14)} | ${cacheVal.padEnd(7)} |`,
-    `</pre>`,
+    `| ${dbVal} | ${engineVal} | ${cacheVal} |`,
     ``,
-    `▫️ <b>Stack</b>`,
-    `<pre>`,
-    `| Runtime | Framework      |`,
+    `## Stack`,
+    `| Runtime | Framework |`,
     `|---|---|`,
-    `| ${runtimeVal.padEnd(7)} | ${frameworkVal.padEnd(14)} |`,
-    `</pre>`,
+    `| ${runtimeVal} | ${frameworkVal} |`,
     ``,
-    `<b>Status:</b> 🟢 Operational`,
+    `**Status:** Operational`,
   ].join("\n");
 
   return { text, keyboard: getStatsKeyboard() };
@@ -90,7 +82,6 @@ statsFeature.command("stats", async (ctx) => {
   storage.recordInvocation();
   const { text, keyboard } = await renderStatsDashboard(ctx);
   await ctx.reply(text, {
-    parse_mode: "HTML",
     reply_markup: keyboard,
   });
 });
@@ -101,7 +92,6 @@ statsFeature.callbackQuery("stats_refresh", async (ctx) => {
   const { text, keyboard } = await renderStatsDashboard(ctx);
   try {
     await ctx.editMessageText(text, {
-      parse_mode: "HTML",
       reply_markup: keyboard,
     });
   } catch (err: any) {

@@ -123,7 +123,6 @@ startFeature.hears(["📊 Stats", "Stats"], async (ctx) => {
   storage.recordInvocation();
   const { text, keyboard } = await renderStatsDashboard(ctx);
   await ctx.reply(text, {
-    parse_mode: "HTML",
     reply_markup: keyboard,
   });
 });
