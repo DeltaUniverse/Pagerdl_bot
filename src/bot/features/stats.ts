@@ -21,15 +21,31 @@ function formatUptime(ms: number): string {
 }
 
 statsFeature.command("stats", async (ctx) => {
-  const stats = storage.getStats();
+  const stats = await storage.getLatestStats();
   const cacheStats = mediaCache.getStats();
+  const isWebhook = config.botMode === "webhook";
+
+  const modeStr = isWebhook ? "⚡ Webhook (Serverless)" : "🔄 Long-Polling (Continuous)";
+  const uptimeLabel = isWebhook ? "Instance State" : "Uptime";
+  let uptimeValue: string;
+
+  if (isWebhook) {
+    uptimeValue = stats.isColdStart
+      ? "❄️ Cold Start (First Invocation)"
+      : `🔥 Hot Instance (Warm for ${formatUptime(stats.uptimeMs)}, Req #${stats.invocations})`;
+  } else {
+    uptimeValue = formatUptime(stats.uptimeMs);
+  }
+
   const runtime = config.isDeno ? "Deno v2 (Native SQLite/KV Engine)" : "Node.js (In-Memory)";
   const dbStatus = stats.isDbActive ? "🟢 Connected (Deno KV ACID Store)" : "🟡 In-Memory Fallback";
 
   const text = ctx.t("stats_title", {
-    uptime: formatUptime(stats.uptimeMs),
-    total_downloads: stats.totalDownloads,
-    active_chats: stats.activeChats,
+    mode: modeStr,
+    uptime_label: uptimeLabel,
+    uptime_value: uptimeValue,
+    total_downloads: stats.totalDownloads.toLocaleString(),
+    active_chats: stats.activeChats.toLocaleString(),
     db_status: dbStatus,
     cache_hits: cacheStats.hits,
     cache_misses: cacheStats.misses,

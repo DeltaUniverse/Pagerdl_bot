@@ -3,13 +3,34 @@ import { config } from "../config.ts";
 import { getKv, getKvSync } from "./kv.ts";
 import { logger } from "./logger.ts";
 
+export interface BotStats {
+  totalDownloads: number;
+  activeChats: number;
+  uptimeMs: number;
+  startTime: number;
+  isDbActive: boolean;
+  isColdStart: boolean;
+  invocations: number;
+  mode: "polling" | "webhook";
+}
+
 class StorageManager {
   private chatSettings = new Map<number, ChatSettings>();
+  private activeChatIds = new Set<number>();
   private stats = {
     totalDownloads: 0,
     startTime: Date.now(),
+    invocations: 0,
   };
   private isInitialized = false;
+
+  /**
+   * Record a new request/invocation to track Cold vs Hot serverless instance state.
+   */
+  recordInvocation(): number {
+    this.stats.invocations++;
+    return this.stats.invocations;
+  }
 
   /**
    * Warm up and sync storage with Deno KV on startup.
@@ -27,15 +48,27 @@ class StorageManager {
         }
 
         // Load all saved chat settings
-        const iter = kv.list({ prefix: ["settings"] });
-        let count = 0;
-        for await (const entry of iter) {
+        const settingsIter = kv.list({ prefix: ["settings"] });
+        for await (const entry of settingsIter) {
           if (entry.value && typeof entry.value.chatId === "number") {
             this.chatSettings.set(entry.value.chatId, entry.value as ChatSettings);
-            count++;
+            this.activeChatIds.add(entry.value.chatId);
           }
         }
-        logger.info(`🗄️ [Deno KV] Preloaded ${count} chat settings and total downloads (${this.stats.totalDownloads}).`);
+
+        // Load all active chat records
+        const chatsIter = kv.list({ prefix: ["active_chats"] });
+        for await (const entry of chatsIter) {
+          const key = entry.key;
+          const chatId = key[key.length - 1];
+          if (typeof chatId === "number") {
+            this.activeChatIds.add(chatId);
+          }
+        }
+
+        logger.info(
+          `🗄️ [Deno KV] Preloaded ${this.activeChatIds.size} active chats and ${this.stats.totalDownloads} total downloads.`
+        );
       } catch (err) {
         logger.warn("⚠️ [Deno KV] Error preloading data:", err);
       }
@@ -45,15 +78,39 @@ class StorageManager {
   }
 
   /**
+   * Record and persist an active chat in Deno KV.
+   */
+  async recordActiveChat(chatId: number, type: string = "private"): Promise<void> {
+    this.activeChatIds.add(chatId);
+    const kv = getKvSync() || (await getKv());
+    if (!kv) return;
+
+    try {
+      await kv.set(["active_chats", chatId], {
+        chatId,
+        type,
+        lastSeen: Date.now(),
+      });
+    } catch (err) {
+      logger.debug(`⚠️ [Deno KV] Failed to record active chat ${chatId}:`, err);
+    }
+  }
+
+  /**
    * Asynchronously persist chat settings to Deno KV.
    */
   private async persistChatSettings(settings: ChatSettings): Promise<void> {
+    this.activeChatIds.add(settings.chatId);
     const kv = getKvSync() || (await getKv());
     if (!kv) return;
 
     try {
       await kv.set(["settings", settings.chatId], settings);
-      await kv.set(["active_chats", settings.chatId], Date.now());
+      await kv.set(["active_chats", settings.chatId], {
+        chatId: settings.chatId,
+        type: settings.type,
+        lastSeen: Date.now(),
+      });
     } catch (err) {
       logger.debug(`⚠️ [Deno KV] Failed to persist settings for chat ${settings.chatId}:`, err);
     }
@@ -63,6 +120,7 @@ class StorageManager {
    * Get settings for a given chat ID, or create defaults.
    */
   getChatSettings(chatId: number, type: "private" | "group" | "supergroup" | "channel" = "private"): ChatSettings {
+    this.activeChatIds.add(chatId);
     let settings = this.chatSettings.get(chatId);
     if (!settings) {
       settings = {
@@ -156,15 +214,38 @@ class StorageManager {
   }
 
   /**
+   * Asynchronously fetch the most up-to-date stats directly from Deno KV.
+   */
+  async getLatestStats(): Promise<BotStats> {
+    const kv = getKvSync() || (await getKv());
+    if (kv) {
+      try {
+        const dlRes = await kv.get(["stats", "totalDownloads"]);
+        if (dlRes && dlRes.value != null) {
+          this.stats.totalDownloads = Number(dlRes.value);
+        }
+      } catch {
+        // Fallback to local memory
+      }
+    }
+
+    return this.getStats();
+  }
+
+  /**
    * Get bot statistics.
    */
-  getStats() {
+  getStats(): BotStats {
+    const activeCount = Math.max(this.activeChatIds.size, this.chatSettings.size);
     return {
       totalDownloads: this.stats.totalDownloads,
-      activeChats: this.chatSettings.size,
+      activeChats: activeCount,
       uptimeMs: Date.now() - this.stats.startTime,
       startTime: this.stats.startTime,
       isDbActive: !!getKvSync(),
+      isColdStart: this.stats.invocations <= 1,
+      invocations: this.stats.invocations,
+      mode: config.botMode,
     };
   }
 }

@@ -33,7 +33,8 @@ if (typeof Deno !== "undefined" && typeof Deno.serve === "function") {
 
     // Health check endpoint
     if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
-      const stats = storage.getStats();
+      storage.recordInvocation();
+      const stats = await storage.getLatestStats();
       const cacheStats = mediaCache.getStats();
 
       return new Response(
@@ -41,6 +42,10 @@ if (typeof Deno !== "undefined" && typeof Deno.serve === "function") {
           name: "Pagerdl",
           status: "healthy",
           runtime: "Deno v2 (Serverless)",
+          mode: config.botMode,
+          instanceState: stats.isColdStart ? "cold" : "hot",
+          instanceInvocations: stats.invocations,
+          instanceUptimeMs: stats.uptimeMs,
           database: stats.isDbActive ? "Deno KV (ACID)" : "In-Memory",
           downloads: stats.totalDownloads,
           activeChats: stats.activeChats,

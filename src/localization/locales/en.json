@@ -49,6 +49,6 @@
   "inline_query_empty": "Paste a media URL to download",
   "inline_query_ready": "Download Media",
   "inline_query_desc": "Click to send this media directly into the chat",
-  "stats_title": "📊 <b>Pagerdl System Statistics</b>\n\n• <b>Uptime:</b> {uptime}\n• <b>Total Downloads:</b> {total_downloads}\n• <b>Active Chats:</b> {active_chats}\n• <b>Database (KV):</b> {db_status}\n• <b>Cache Performance:</b> {cache_hits} hits / {cache_misses} misses\n• <b>Runtime:</b> {runtime}\n• <b>Framework:</b> grammY {grammy_version}",
+  "stats_title": "📊 <b>Pagerdl System Statistics</b>\n\n• <b>Mode:</b> {mode}\n• <b>{uptime_label}:</b> {uptime_value}\n• <b>Total Downloads:</b> {total_downloads}\n• <b>Active Chats:</b> {active_chats}\n• <b>Database (KV):</b> {db_status}\n• <b>Cache Performance:</b> {cache_hits} hits / {cache_misses} misses\n• <b>Runtime:</b> {runtime}\n• <b>Framework:</b> grammY {grammy_version}",
   "extractors_title": "🌐 <b>Supported Extractors ({count}):</b>\n\n{list}\n\n<i>Use /settings in groups to enable or disable specific extractors.</i>"
 }
