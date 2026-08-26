@@ -18,27 +18,115 @@ class CacheManager {
   private inMemoryCache = new Map<string, { val: any; expiresAt: number }>();
   private hits = 0;
   private misses = 0;
+  private isInitialized = false;
 
   // Default TTL: 1 hour for media metadata, 7 days for Telegram file_ids
   private readonly DEFAULT_MEDIA_TTL_MS = 60 * 60 * 1000; // 1 hour
   private readonly DEFAULT_FILE_ID_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
   /**
-   * Normalize URLs for cache key consistency (strip tracking queries, trailing slashes, etc.)
+   * Warm up and sync cache hit/miss stats with Deno KV on startup.
+   */
+  async init(): Promise<void> {
+    if (this.isInitialized) return;
+    const kv = await getKv();
+
+    if (kv) {
+      try {
+        const hitsRes = await kv.get(["stats", "cache_hits"]);
+        if (hitsRes && hitsRes.value != null) {
+          this.hits = Number(hitsRes.value);
+        }
+
+        const missesRes = await kv.get(["stats", "cache_misses"]);
+        if (missesRes && missesRes.value != null) {
+          this.misses = Number(missesRes.value);
+        }
+
+        logger.info(`🗄️ [Cache] Preloaded stats from Deno KV: ${this.hits} hits / ${this.misses} misses.`);
+      } catch (err) {
+        logger.debug("⚠️ [Cache] Error preloading cache stats:", err);
+      }
+    }
+
+    this.isInitialized = true;
+  }
+
+  private recordHit(): void {
+    this.hits++;
+    const kv = getKvSync();
+    if (kv) {
+      try {
+        // @ts-ignore: Deno global
+        if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
+          // @ts-ignore: Deno global
+          kv.atomic().mutate({ type: "sum", key: ["stats", "cache_hits"], value: new Deno.KvU64(1n) }).commit().catch(() => {});
+        } else {
+          kv.set(["stats", "cache_hits"], this.hits).catch(() => {});
+        }
+      } catch {
+        // Ignore background counter errors
+      }
+    }
+  }
+
+  private recordMiss(): void {
+    this.misses++;
+    const kv = getKvSync();
+    if (kv) {
+      try {
+        // @ts-ignore: Deno global
+        if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
+          // @ts-ignore: Deno global
+          kv.atomic().mutate({ type: "sum", key: ["stats", "cache_misses"], value: new Deno.KvU64(1n) }).commit().catch(() => {});
+        } else {
+          kv.set(["stats", "cache_misses"], this.misses).catch(() => {});
+        }
+      } catch {
+        // Ignore background counter errors
+      }
+    }
+  }
+
+  /**
+   * Normalize URLs for cache key consistency across platforms & query mutations.
    */
   private normalizeKey(url: string): string {
     try {
-      const u = new URL(url);
-      // Remove common tracking query params
-      u.searchParams.delete("utm_source");
-      u.searchParams.delete("utm_medium");
-      u.searchParams.delete("utm_campaign");
-      u.searchParams.delete("igsh");
-      u.searchParams.delete("fbclid");
-      u.searchParams.delete("si");
-      return u.origin + u.pathname + (u.search ? u.search : "");
+      const u = new URL(url.trim());
+      u.hostname = u.hostname.toLowerCase();
+      u.protocol = u.protocol.toLowerCase();
+
+      // Normalize pathname: remove duplicate slashes and trailing slash (except root '/')
+      u.pathname = u.pathname.replace(/\/+/g, "/");
+      if (u.pathname.length > 1 && u.pathname.endsWith("/")) {
+        u.pathname = u.pathname.slice(0, -1);
+      }
+
+      // Strip common tracking and referrer params across all platforms
+      const stripParams = [
+        // UTM
+        "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id", "utm_name",
+        // Social tracking
+        "igsh", "igshid", "fbclid", "mibextid", "si", "feature", "pp", "app",
+        "s", "t", "ref_src", "ref_url", "mx",
+        "share_id", "source", "preview_pb", "_r", "_d", "checksum", "sec_user_id",
+        "is_from_webapp", "sender_device", "share_app_id", "share_item_id", "share_link_id",
+        "timestamp", "u_code", "rdt", "sender", "invite_code", "xmt", "sref",
+        "ref", "spm", "aff"
+      ];
+
+      for (const p of stripParams) {
+        u.searchParams.delete(p);
+      }
+
+      // Sort search parameters for deterministic keys
+      u.searchParams.sort();
+
+      const search = u.searchParams.toString();
+      return u.origin + u.pathname + (search ? `?${search}` : "");
     } catch {
-      return url.trim().toLowerCase();
+      return url.trim().toLowerCase().replace(/\/+$/, "");
     }
   }
 
@@ -53,7 +141,7 @@ class CacheManager {
       try {
         const res = await kv.get(["cache", "media", norm]);
         if (res && res.value) {
-          this.hits++;
+          this.recordHit();
           return res.value as Media;
         }
       } catch (err) {
@@ -65,13 +153,13 @@ class CacheManager {
     const mem = this.inMemoryCache.get(`media:${norm}`);
     if (mem) {
       if (Date.now() < mem.expiresAt) {
-        this.hits++;
+        this.recordHit();
         return mem.val as Media;
       }
       this.inMemoryCache.delete(`media:${norm}`);
     }
 
-    this.misses++;
+    this.recordMiss();
     return null;
   }
 
@@ -109,7 +197,7 @@ class CacheManager {
       try {
         const res = await kv.get(["cache", "file_id", norm]);
         if (res && res.value) {
-          this.hits++;
+          this.recordHit();
           return res.value as CachedFileRecord;
         }
       } catch (err) {
@@ -120,13 +208,13 @@ class CacheManager {
     const mem = this.inMemoryCache.get(`file_id:${norm}`);
     if (mem) {
       if (Date.now() < mem.expiresAt) {
-        this.hits++;
+        this.recordHit();
         return mem.val as CachedFileRecord;
       }
       this.inMemoryCache.delete(`file_id:${norm}`);
     }
 
-    this.misses++;
+    this.recordMiss();
     return null;
   }
 
@@ -164,10 +252,32 @@ class CacheManager {
   }
 
   /**
+   * Asynchronously fetch the most up-to-date cache telemetry from Deno KV.
+   */
+  async getLatestStats(): Promise<CacheStats> {
+    const kv = getKvSync() || (await getKv());
+    if (kv) {
+      try {
+        const hitsRes = await kv.get(["stats", "cache_hits"]);
+        if (hitsRes && hitsRes.value != null) {
+          this.hits = Number(hitsRes.value);
+        }
+        const missesRes = await kv.get(["stats", "cache_misses"]);
+        if (missesRes && missesRes.value != null) {
+          this.misses = Number(missesRes.value);
+        }
+      } catch {
+        // Fallback to local memory
+      }
+    }
+
+    return this.getStats();
+  }
+
+  /**
    * Get cache telemetry statistics.
    */
   getStats(): CacheStats {
-    const total = this.hits + this.misses;
     return {
       hits: this.hits,
       misses: this.misses,

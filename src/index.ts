@@ -25,10 +25,12 @@ async function main() {
     // 1. Initialize Deno KV Database & Cache
     const { getKv, closeKv } = await import("./core/kv.ts");
     const { storage } = await import("./core/storage.ts");
+    const { mediaCache } = await import("./core/cache.ts");
     const { setupCronTasks } = await import("./core/cron.ts");
 
     await getKv();
     await storage.init();
+    await mediaCache.init();
     setupCronTasks();
 
     // Signal handlers for graceful shutdown

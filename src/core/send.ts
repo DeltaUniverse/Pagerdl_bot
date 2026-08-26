@@ -98,8 +98,11 @@ export async function sendMedia(
       throw new Error("No media formats available for item");
     }
 
-    // Check cached Telegram file_id
-    const cached = await mediaCache.getFileId(format.url);
+    // Check cached Telegram file_id (check format.url then canonical media.url)
+    let cached = await mediaCache.getFileId(format.url);
+    if (!cached && media.url) {
+      cached = await mediaCache.getFileId(media.url);
+    }
 
     if (format.type === "video") {
       let mediaSource = cached
@@ -120,6 +123,9 @@ export async function sendMedia(
 
         if (!cached && msg.video?.file_id) {
           mediaCache.setFileId(format.url, msg.video.file_id, "video").catch(() => {});
+          if (media.url) {
+            mediaCache.setFileId(media.url, msg.video.file_id, "video").catch(() => {});
+          }
         }
         storage.incrementDownloads();
         return;
@@ -146,6 +152,9 @@ export async function sendMedia(
 
           if (msg.video?.file_id) {
             mediaCache.setFileId(format.url, msg.video.file_id, "video").catch(() => {});
+            if (media.url) {
+              mediaCache.setFileId(media.url, msg.video.file_id, "video").catch(() => {});
+            }
           }
           storage.incrementDownloads();
           return;
@@ -171,6 +180,9 @@ export async function sendMedia(
           const largestPhoto = msg.photo[msg.photo.length - 1];
           if (largestPhoto?.file_id) {
             mediaCache.setFileId(format.url, largestPhoto.file_id, "photo").catch(() => {});
+            if (media.url) {
+              mediaCache.setFileId(media.url, largestPhoto.file_id, "photo").catch(() => {});
+            }
           }
         }
         storage.incrementDownloads();
@@ -195,6 +207,9 @@ export async function sendMedia(
             const largestPhoto = msg.photo[msg.photo.length - 1];
             if (largestPhoto?.file_id) {
               mediaCache.setFileId(format.url, largestPhoto.file_id, "photo").catch(() => {});
+              if (media.url) {
+                mediaCache.setFileId(media.url, largestPhoto.file_id, "photo").catch(() => {});
+              }
             }
           }
           storage.incrementDownloads();
@@ -222,6 +237,9 @@ export async function sendMedia(
 
         if (!cached && msg.audio?.file_id) {
           mediaCache.setFileId(format.url, msg.audio.file_id, "audio").catch(() => {});
+          if (media.url) {
+            mediaCache.setFileId(media.url, msg.audio.file_id, "audio").catch(() => {});
+          }
         }
         storage.incrementDownloads();
         return;
@@ -246,6 +264,9 @@ export async function sendMedia(
 
           if (msg.audio?.file_id) {
             mediaCache.setFileId(format.url, msg.audio.file_id, "audio").catch(() => {});
+            if (media.url) {
+              mediaCache.setFileId(media.url, msg.audio.file_id, "audio").catch(() => {});
+            }
           }
           storage.incrementDownloads();
           return;
@@ -269,6 +290,9 @@ export async function sendMedia(
 
       if (!cached && msg.document?.file_id) {
         mediaCache.setFileId(format.url, msg.document.file_id, "document").catch(() => {});
+        if (media.url) {
+          mediaCache.setFileId(media.url, msg.document.file_id, "document").catch(() => {});
+        }
       }
       storage.incrementDownloads();
       return;
@@ -290,6 +314,9 @@ export async function sendMedia(
 
         if (msg.document?.file_id) {
           mediaCache.setFileId(format.url, msg.document.file_id, "document").catch(() => {});
+          if (media.url) {
+            mediaCache.setFileId(media.url, msg.document.file_id, "document").catch(() => {});
+          }
         }
         storage.incrementDownloads();
         return;

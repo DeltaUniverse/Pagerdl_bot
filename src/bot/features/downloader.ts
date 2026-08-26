@@ -89,8 +89,11 @@ downloaderFeature.on("message:text", async (ctx, next) => {
           return;
         }
         media = result.media;
-        // Cache media metadata for 1 hour
+        // Cache media metadata in Deno KV for both requested and canonical URL
         mediaCache.setMedia(url, media).catch(() => {});
+        if (media.url && media.url !== url) {
+          mediaCache.setMedia(media.url, media).catch(() => {});
+        }
       }
 
       await status.update(ctx.t("ephem_uploading"));

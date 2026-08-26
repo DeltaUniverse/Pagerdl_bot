@@ -10,6 +10,7 @@ import { logger } from "./core/logger.ts";
 // Initialize Deno KV database & cache before starting bot
 await getKv();
 await storage.init();
+await mediaCache.init();
 setupCronTasks();
 
 const bot = createBot();

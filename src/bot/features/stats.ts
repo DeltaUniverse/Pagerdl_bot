@@ -25,7 +25,7 @@ export function buildStatsKeyboard(userId: number): InlineKeyboard {
 
 export async function renderStatsDashboard(_ctx?: MyContext): Promise<string> {
   const stats = await storage.getLatestStats();
-  const cacheStats = mediaCache.getStats();
+  const cacheStats = await mediaCache.getLatestStats();
   const isWebhook = config.botMode === "webhook";
 
   // Runtime values
