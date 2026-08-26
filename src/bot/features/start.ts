@@ -119,8 +119,6 @@ startFeature.hears(["🌐 Extractors", "Supported Extractors"], async (ctx) => {
 
 startFeature.hears(["📊 Stats", "Stats"], async (ctx) => {
   const { renderStatsDashboard, buildStatsKeyboard } = await import("./stats.ts");
-  const { storage } = await import("../../core/storage.ts");
-  storage.recordInvocation();
   const text = await renderStatsDashboard(ctx);
   const userId = ctx.from?.id || 0;
   await ctx.reply(text, {

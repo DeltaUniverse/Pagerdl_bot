@@ -79,7 +79,6 @@ export async function renderStatsDashboard(_ctx?: MyContext): Promise<string> {
 }
 
 statsFeature.command("stats", async (ctx) => {
-  storage.recordInvocation();
   const text = await renderStatsDashboard(ctx);
   const userId = ctx.from?.id || 0;
   await ctx.reply(text, {
@@ -89,7 +88,6 @@ statsFeature.command("stats", async (ctx) => {
 });
 
 statsFeature.callbackQuery(["refresh_stats", "stats:refresh"], async (ctx) => {
-  storage.recordInvocation();
   const text = await renderStatsDashboard(ctx);
   const userId = ctx.from?.id || 0;
   try {

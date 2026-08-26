@@ -262,13 +262,14 @@ class StorageManager {
    */
   getStats(): BotStats {
     const activeCount = Math.max(this.activeChatIds.size, this.chatSettings.size);
+    const uptime = Date.now() - this.stats.startTime;
     return {
       totalDownloads: this.stats.totalDownloads,
       activeChats: activeCount,
-      uptimeMs: Date.now() - this.stats.startTime,
+      uptimeMs: uptime,
       startTime: this.stats.startTime,
       isDbActive: !!getKvSync(),
-      isColdStart: this.stats.invocations <= 1,
+      isColdStart: this.stats.invocations <= 1 || uptime < 3000,
       invocations: this.stats.invocations,
       mode: config.botMode,
     };
