@@ -9,13 +9,13 @@
 ## ✨ Features
 
 - **🌐 10+ Multi-Platform Extractors:**
-  - **TikTok:** HD watermark-free video downloads, multi-image slideshows, `vm.tiktok` / `vt.tiktok` shortlinks.
-  - **Instagram:** Reels, standard posts, multi-slide carousels, and stories.
+  - **TikTok:** HD watermark-free video downloads, multi-image slideshows, `vm.tiktok` / `vt.tiktok` shortlinks, and **Profile Picture (Avatar)** downloads with bio and follower statistics.
+  - **Instagram:** Reels, standard posts, multi-slide carousels, stories, and **HD Profile Picture (Avatar)** downloads with bio and profile metadata.
+  - **YouTube Shorts (Shorts Only):** Ultra-fast YouTube Shorts video downloads (≤ 60s). Standard long YouTube videos return an informative unsupported notice.
+  - **Pinterest:** Original high-resolution images, MP4 video pins, and `pin.it` shortlinks powered by direct API and fallback scrapers.
   - **Twitter / X:** Single/multi-photo tweets, videos, GIFs, `vxtwitter` / `fixupx` redirection.
-  - **YouTube:** Shorts, standard videos (adaptive formats/streams), and audio tracks.
   - **Reddit:** Reddit videos (audio+video muxing), image galleries, and gifs.
   - **Facebook:** Reels, Watch videos, and public shared clips.
-  - **Pinterest:** High-res original images, videos, and `pin.it` shortlinks.
   - **SoundCloud:** High quality audio tracks and podcasts.
   - **Threads:** Photos, carousels, and videos.
   - **9GAG:** Memes, images, and video gags.
@@ -152,29 +152,25 @@ deno task serverless
 ```
 
 #### 🚀 One-Click Automated Deno Deploy:
-You can deploy your bot to Deno Deploy using the built-in deployment CLI:
+You can deploy your bot to Deno Deploy using the built-in deployment scripts:
 
 ```bash
-# Option A: With environment variable
+# Option A: Deploy via Deno Deploy API v2 (Subhosting / Edge Engine)
 export DENO_DEPLOY_TOKEN="your_deno_deploy_token"
-deno task deploy
+deno task deploy:v2
 
-# Option B: Pass token directly
+# Option B: Deploy via Deno CLI
 deno task deploy --token "your_deno_deploy_token"
 
 # Option C: Custom app name
 deno task deploy --app "my-custom-bot-app" --token "your_token"
 ```
 
-The CLI automatically:
-1. Validates and type-checks your code.
-2. Creates and deploys the app to Deno Deploy edge servers.
-3. Sets remote environment variables (`BOT_TOKEN`, `BOT_MODE=webhook`).
-4. Registers the Telegram Webhook with your new `https://<app>.deno.dev` domain!
-4. Set the webhook with Telegram:
-   ```bash
-   curl -F "url=https://<your-project>.deno.dev" https://api.telegram.org/bot<BOT_TOKEN>/setWebhook
-   ```
+The deployment scripts automatically:
+1. Validate and type-check your code.
+2. Create and deploy the app to Deno Deploy edge servers.
+3. Set remote environment variables (`BOT_TOKEN`, `BOT_MODE=webhook`).
+4. Register the Telegram Webhook with your new domain!
 
 ---
 

@@ -2,6 +2,13 @@ import { BotError, GrammyError, HttpError } from "grammy";
 import { MyContext } from "../bot/context.ts";
 import { t } from "../localization/index.ts";
 
+export class UserFacingError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UserFacingError";
+  }
+}
+
 /**
  * Handle errors gracefully, report to console and notify user if appropriate.
  */

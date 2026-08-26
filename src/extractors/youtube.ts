@@ -1,33 +1,131 @@
-import { Extractor, ExtractorContext, Media, MediaItem } from "../core/types.ts";
-import { createMedia, createVideoMedia, fetchJson, fetchLocation } from "./base.ts";
+import { Extractor, ExtractorContext, Media } from "../core/types.ts";
+import { createVideoMedia, fetchJson } from "./base.ts";
+import { UserFacingError } from "../core/errors.ts";
+import { t } from "../localization/index.ts";
+import { youtube as btchYoutube } from "btch-downloader";
 
 export const youtubeExtractor: Extractor = {
   id: "youtube",
-  displayName: "YouTube / Shorts",
+  displayName: "YouTube Shorts (Shorts only)",
   hosts: ["youtube.com", "youtu.be", "m.youtube.com"],
   urlPatterns: [
+    /https?:\/\/(?:www\.|m\.)?youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/i,
     /https?:\/\/(?:www\.|m\.)?youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})/i,
     /https?:\/\/youtu\.be\/([a-zA-Z0-9_-]{11})/i,
-    /https?:\/\/(?:www\.|m\.)?youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/i,
   ],
   async extract(rawUrl: string, ctx: ExtractorContext): Promise<Media | null> {
     let videoId: string | null = null;
+    const isExplicitShorts = /shorts\/([a-zA-Z0-9_-]{11})/i.test(rawUrl);
 
     const shortMatch = rawUrl.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/i);
     const watchMatch = rawUrl.match(/v=([a-zA-Z0-9_-]{11})/i);
     const shortsMatch = rawUrl.match(/shorts\/([a-zA-Z0-9_-]{11})/i);
 
-    if (shortMatch) videoId = shortMatch[1];
+    if (shortsMatch) videoId = shortsMatch[1];
+    else if (shortMatch) videoId = shortMatch[1];
     else if (watchMatch) videoId = watchMatch[1];
-    else if (shortsMatch) videoId = shortsMatch[1];
 
     if (!videoId) return null;
 
-    // Method A: Invidious Public API instances
+    const shortsUrl = `https://www.youtube.com/shorts/${videoId}`;
+    const lang = ctx.chatSettings?.language || "en";
+
+    // 1. If not explicitly /shorts/, check if it is a Short or a standard YouTube video
+    if (!isExplicitShorts) {
+      try {
+        // Test if YouTube redirects /shorts/ to /watch (meaning standard video) or keeps as shorts
+        const checkRes = await fetch(shortsUrl, {
+          method: "HEAD",
+          redirect: "manual",
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+          },
+        });
+        const loc = checkRes.headers.get("location") || "";
+        if (loc.includes("/watch") || checkRes.status === 303 || checkRes.status === 302) {
+          ctx.warn(`URL ${rawUrl} is a standard YouTube video (not Shorts).`);
+          throw new UserFacingError(t(lang, "err_youtube_standard_unsupported"));
+        }
+      } catch (err) {
+        if (err instanceof UserFacingError) throw err;
+        // Continue to extraction attempts
+      }
+    }
+
+    // Strategy 1: btch-downloader API (Fastest & most direct)
+    try {
+      ctx.log(`Attempting btch-downloader for YouTube Short ${videoId}...`);
+      const btchRes = await btchYoutube(shortsUrl);
+      if (btchRes && btchRes.status && btchRes.mp4) {
+        ctx.log(`Successfully extracted YouTube Short via btch-downloader: ${btchRes.title}`);
+        return createVideoMedia({
+          url: rawUrl,
+          extractorId: "youtube",
+          videoUrl: btchRes.mp4,
+          caption: btchRes.title,
+          author: btchRes.author ? `${btchRes.author}` : undefined,
+          thumbnail: btchRes.thumbnail || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+        });
+      }
+    } catch (err) {
+      ctx.warn(`btch-downloader failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+
+    // Strategy 2: yt-dlp native extraction (Ultra reliable)
+    // @ts-ignore: Deno global
+    if (typeof Deno !== "undefined" && typeof Deno.Command === "function") {
+      try {
+        ctx.log(`Attempting yt-dlp extraction for YouTube Short ${videoId}...`);
+        // @ts-ignore: Deno global
+        const cmd = new Deno.Command("python", {
+          args: ["-m", "yt_dlp", "-j", "--no-playlist", "--no-warnings", shortsUrl],
+          stdout: "piped",
+          stderr: "piped",
+        });
+        const output = await cmd.output();
+        if (output.success) {
+          const jsonStr = new TextDecoder().decode(output.stdout);
+          const data = JSON.parse(jsonStr);
+
+          // Check if video duration is > 65s (standard video)
+          if (data.duration && data.duration > 65) {
+            throw new UserFacingError(t(lang, "err_youtube_standard_unsupported"));
+          }
+
+          let videoUrl = data.url;
+          if (!videoUrl && data.formats && Array.isArray(data.formats)) {
+            const muxed = data.formats.filter(
+              (f: any) => f.vcodec !== "none" && f.acodec !== "none" && f.url
+            );
+            if (muxed.length > 0) {
+              videoUrl = muxed[muxed.length - 1].url;
+            }
+          }
+
+          if (videoUrl) {
+            ctx.log(`Successfully extracted YouTube Short via yt-dlp: ${data.title}`);
+            return createVideoMedia({
+              url: rawUrl,
+              extractorId: "youtube",
+              videoUrl,
+              caption: data.title,
+              author: data.uploader ? `${data.uploader}${data.uploader_id ? ` (@${data.uploader_id})` : ""}` : undefined,
+              thumbnail: data.thumbnail || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+              duration: data.duration,
+            });
+          }
+        }
+      } catch (err) {
+        if (err instanceof UserFacingError) throw err;
+        ctx.warn(`yt-dlp extraction failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    // Strategy 3: Invidious Instances Fallback
     const invidiousInstances = [
-      "https://inv.tux.pizza",
       "https://invidious.nerdvpn.de",
-      "https://invidious.private.coffee",
+      "https://inv.nadeko.net",
+      "https://invidious.jing.rocks",
       "https://yewtu.be",
     ];
 
@@ -46,15 +144,12 @@ export const youtubeExtractor: Extractor = {
             container?: string;
             size?: string;
           }>;
-          adaptiveFormats?: Array<{
-            url: string;
-            type?: string;
-            container?: string;
-          }>;
-        }>(`${instance}/api/v1/videos/${videoId}`, { timeoutMs: 7000 });
+        }>(`${instance}/api/v1/videos/${videoId}`, { timeoutMs: 5000 });
 
         if (data && data.title && data.formatStreams && data.formatStreams.length > 0) {
-          // Pick best combined stream (e.g. 720p or 360p)
+          if (data.lengthSeconds && data.lengthSeconds > 65) {
+            throw new UserFacingError(t(lang, "err_youtube_standard_unsupported"));
+          }
           const stream = data.formatStreams[data.formatStreams.length - 1] || data.formatStreams[0];
           const thumbnail = data.videoThumbnails?.[0]?.url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 
@@ -69,38 +164,9 @@ export const youtubeExtractor: Extractor = {
           });
         }
       } catch (err) {
+        if (err instanceof UserFacingError) throw err;
         ctx.warn(`Instance ${instance} error: ${err instanceof Error ? err.message : String(err)}`);
       }
-    }
-
-    // Method B: Cobalt API proxy
-    try {
-      ctx.log("Attempting Cobalt API for YouTube stream...");
-      const res = await fetch("https://co.wuk.sh/api/json", {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          url: `https://www.youtube.com/watch?v=${videoId}`,
-          vQuality: "720",
-        }),
-      });
-
-      if (res.ok) {
-        const cobaltData = (await res.json()) as { url?: string; status?: string; text?: string };
-        if (cobaltData && cobaltData.url) {
-          return createVideoMedia({
-            url: rawUrl,
-            extractorId: "youtube",
-            videoUrl: cobaltData.url,
-            thumbnail: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-          });
-        }
-      }
-    } catch (err) {
-      ctx.error(`Cobalt YouTube extraction failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     return null;

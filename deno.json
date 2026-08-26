@@ -17,7 +17,8 @@
     "@grammyjs/menu": "npm:@grammyjs/menu@^1.4.0",
     "@grammyjs/auto-retry": "npm:@grammyjs/auto-retry@^2.0.2",
     "@grammyjs/transformer-throttler": "npm:@grammyjs/transformer-throttler@^1.2.1",
-    "@grammyjs/storage-denokv": "jsr:@grammyjs/storage-denokv@^2.6.0"
+    "@grammyjs/storage-denokv": "jsr:@grammyjs/storage-denokv@^2.6.0",
+    "btch-downloader": "npm:btch-downloader@^6.3.6"
   },
   "unstable": ["kv", "cron"],
   "compilerOptions": {

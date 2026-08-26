@@ -16,6 +16,7 @@ export const tiktokExtractor: Extractor = {
   urlPatterns: [
     /https?:\/\/((?:vm|vt|www|m)\.)?(?:vx)?tiktok\.com\/(?:t\/)?([a-zA-Z0-9_-]+)/i,
     /https?:\/\/((www|m)\.)?(?:vx)?tiktok\.com\/((?:embed|@[\w.-]*)\/)?(v(?:ideo)?|p(?:hoto)?)\/(\d+)/i,
+    /https?:\/\/((www|m)\.)?(?:vx)?tiktok\.com\/@([a-zA-Z0-9_.-]+)\/?(?:[?#].*)?$/i,
   ],
   async extract(rawUrl: string, ctx: ExtractorContext): Promise<Media | null> {
     // 1. Resolve short links
@@ -23,6 +24,60 @@ export const tiktokExtractor: Extractor = {
     if (/vm\.tiktok\.com|vt\.tiktok\.com|\/t\//i.test(targetUrl)) {
       ctx.log("Resolving TikTok short URL...");
       targetUrl = await fetchLocation(targetUrl);
+    }
+
+    // 2. Check if this is a TikTok Profile URL
+    const profileMatch = targetUrl.match(/tiktok\.com\/@([a-zA-Z0-9_.-]+)\/?(?:[?#].*)?$/i);
+    const isPost = /\/(?:video|photo|v|p)\/\d+/i.test(targetUrl);
+    if (profileMatch && !isPost) {
+      const username = profileMatch[1];
+      ctx.log(`[TikTok] Extracting profile picture for user @${username}...`);
+
+      try {
+        const res = await fetch(`https://www.tiktok.com/@${username}`, {
+          headers: {
+            "User-Agent": "TelegramBot (like TwitterBot)",
+            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          },
+        });
+        const html = await res.text();
+        const ogImg = html.match(/<meta property="og:image" content="([^"]*)"/i)?.[1];
+        const ogTitle = html.match(/<meta property="og:title" content="([^"]*)"/i)?.[1];
+        const ogDesc = html.match(/<meta property="og:description" content="([^"]*)"/i)?.[1];
+
+        if (ogImg) {
+          const cleanImgUrl = ogImg.replace(/&amp;/g, "&");
+          const name = (ogTitle || username).replace(/ on TikTok$/i, "").trim();
+          let statsFormatted = "";
+          if (ogDesc) {
+            // E.g. "@username 159.2m Followers, 1439 Following, 12315.3m Likes"
+            statsFormatted = `\n\n📊 <i>${ogDesc.replace(new RegExp(`^@${username}\\s*`, "i"), "").replace(/ - Watch awesome short videos.*$/i, "").trim()}</i>`;
+          }
+
+          const caption = `👤 <b>${name}</b> (<code>@${username}</code>)${statsFormatted}\n\n🔗 <a href="https://www.tiktok.com/@${username}">TikTok Profile</a>`;
+
+          ctx.log(`[TikTok] Successfully extracted profile picture for @${username}!`);
+          return createMedia({
+            url: targetUrl,
+            extractorId: "tiktok",
+            caption,
+            author: `@${username}`,
+            thumbnail: cleanImgUrl,
+            items: [
+              {
+                formats: [
+                  {
+                    type: "photo",
+                    url: cleanImgUrl,
+                  },
+                ],
+              },
+            ],
+          });
+        }
+      } catch (err) {
+        ctx.warn(`[TikTok] Profile extraction error: ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
 
     const standardHeaders = {

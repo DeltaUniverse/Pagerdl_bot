@@ -347,8 +347,99 @@ export const instagramExtractor: Extractor = {
   urlPatterns: [
     /https?:\/\/(?:www\.)?(?:dd)?instagram\.com\/(?:p|reel|reels|tv|stories)\/([a-zA-Z0-9_-]+)/i,
     /https?:\/\/(?:www\.)?(?:dd)?instagram\.com\/share\/(?:p|reel|reels)\/([a-zA-Z0-9_-]+)/i,
+    /https?:\/\/(?:www\.)?(?:dd)?instagram\.com\/([a-zA-Z0-9_.-]+)\/?(?:[?#].*)?$/i,
   ],
   async extract(rawUrl: string, ctx: ExtractorContext): Promise<Media | null> {
+    // 1. Check if this is an Instagram Profile URL
+    const profileMatch = rawUrl.match(/instagram\.com\/([a-zA-Z0-9_.-]+)\/?(?:[?#].*)?$/i);
+    if (profileMatch) {
+      const username = profileMatch[1];
+      const reserved = ["p", "reel", "reels", "tv", "stories", "share", "explore", "accounts", "developer", "about", "legal", "api"];
+      if (!reserved.includes(username.toLowerCase())) {
+        ctx.log(`[Instagram] Extracting profile picture for user @${username}...`);
+
+        // Try Method A: web_profile_info API
+        try {
+          const res = await fetch(`https://www.instagram.com/api/v1/users/web_profile_info/?username=${username}`, {
+            headers: {
+              "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15",
+              "x-ig-app-id": APP_ID,
+              Accept: "*/*",
+              "Sec-Fetch-Site": "same-origin",
+            },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const user = data.data?.user;
+            if (user) {
+              const picUrl = user.profile_pic_url_hd || user.profile_pic_url;
+              if (picUrl) {
+                const verified = user.is_verified ? " ✅" : "";
+                const followers = user.edge_followed_by?.count?.toLocaleString() ?? "0";
+                const following = user.edge_follow?.count?.toLocaleString() ?? "0";
+                const posts = user.edge_owner_to_timeline_media?.count?.toLocaleString() ?? "0";
+                const bio = user.biography ? `\n\n📝 <i>${user.biography}</i>` : "";
+                const caption = `👤 <b>${user.full_name || username}</b>${verified} (<code>@${username}</code>)\n👥 <b>Followers:</b> ${followers} | <b>Following:</b> ${following}\n📸 <b>Posts:</b> ${posts}${bio}\n\n🔗 <a href="https://www.instagram.com/${username}/">Instagram Profile</a>`;
+
+                ctx.log(`[Instagram] Successfully extracted HD profile picture for @${username}!`);
+                return createMedia({
+                  url: rawUrl,
+                  extractorId: "instagram",
+                  caption,
+                  author: `@${username}`,
+                  thumbnail: picUrl,
+                  items: [
+                    {
+                      formats: [
+                        {
+                          type: "photo",
+                          url: picUrl,
+                        },
+                      ],
+                    },
+                  ],
+                });
+              }
+            }
+          }
+        } catch (err) {
+          ctx.warn(`[Instagram] web_profile_info failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+
+        // Try Method B: Bot User-Agent Fallback
+        try {
+          const res = await fetch(`https://www.instagram.com/${username}/`, {
+            headers: { "User-Agent": "TelegramBot (like TwitterBot)" },
+          });
+          if (res.ok) {
+            const html = await res.text();
+            const ogImg = html.match(/<meta property="og:image" content="([^"]*)"/i)?.[1];
+            const ogTitle = html.match(/<meta property="og:title" content="([^"]*)"/i)?.[1];
+            const ogDesc = html.match(/<meta property="og:description" content="([^"]*)"/i)?.[1];
+
+            if (ogImg) {
+              const cleanImg = ogImg.replace(/&amp;/g, "&");
+              const title = (ogTitle || username).replace(/ • Instagram.*$/i, "").trim();
+              const desc = ogDesc ? `\n\n📊 <i>${ogDesc.replace(/ - See Instagram photos.*$/i, "").trim()}</i>` : "";
+              const caption = `👤 <b>${title}</b> (<code>@${username}</code>)${desc}\n\n🔗 <a href="https://www.instagram.com/${username}/">Instagram Profile</a>`;
+
+              ctx.log(`[Instagram] Extracted profile photo via Bot UA fallback for @${username}`);
+              return createMedia({
+                url: rawUrl,
+                extractorId: "instagram",
+                caption,
+                author: `@${username}`,
+                thumbnail: cleanImg,
+                items: [{ formats: [{ type: "photo", url: cleanImg }] }],
+              });
+            }
+          }
+        } catch (err) {
+          ctx.warn(`[Instagram] Profile fallback error: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    }
+
     const shortcode = parseInstagramShortcode(rawUrl);
     if (!shortcode) {
       ctx.error(`Invalid Instagram shortcode in URL: ${rawUrl}`);

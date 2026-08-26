@@ -1,6 +1,24 @@
 import fs from "node:fs";
 import path from "node:path";
 
+// Ensure Deno DNS resolver finds resolv.conf on Android/Termux if needed
+// @ts-ignore: Deno global
+if (typeof Deno !== "undefined" && typeof Deno.env?.get === "function") {
+  // @ts-ignore: Deno global
+  if (!Deno.env.get("RESOLV_CONF")) {
+    const termuxResolv = "/data/data/com.termux/files/usr/etc/resolv.conf";
+    try {
+      // @ts-ignore: Deno global
+      if (Deno.statSync(termuxResolv).isFile) {
+        // @ts-ignore: Deno global
+        Deno.env.set("RESOLV_CONF", termuxResolv);
+      }
+    } catch {
+      // Ignore
+    }
+  }
+}
+
 /**
  * Universal synchronous .env parser that works across Node.js and Deno without external dependencies.
  */
