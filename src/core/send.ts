@@ -127,7 +127,7 @@ export async function sendMedia(
             mediaCache.setFileId(media.url, msg.video.file_id, "video").catch(() => {});
           }
         }
-        storage.incrementDownloads();
+        await storage.incrementDownloads();
         return;
       } catch (err: any) {
         // Fallback: If Telegram cannot fetch remote URL, stream directly via InputFile
@@ -156,7 +156,7 @@ export async function sendMedia(
               mediaCache.setFileId(media.url, msg.video.file_id, "video").catch(() => {});
             }
           }
-          storage.incrementDownloads();
+          await storage.incrementDownloads();
           return;
         }
         throw err;
@@ -185,7 +185,7 @@ export async function sendMedia(
             }
           }
         }
-        storage.incrementDownloads();
+        await storage.incrementDownloads();
         return;
       } catch (err: any) {
         if (
@@ -212,7 +212,7 @@ export async function sendMedia(
               }
             }
           }
-          storage.incrementDownloads();
+          await storage.incrementDownloads();
           return;
         }
         throw err;
@@ -241,7 +241,7 @@ export async function sendMedia(
             mediaCache.setFileId(media.url, msg.audio.file_id, "audio").catch(() => {});
           }
         }
-        storage.incrementDownloads();
+        await storage.incrementDownloads();
         return;
       } catch (err: any) {
         if (
@@ -268,7 +268,7 @@ export async function sendMedia(
               mediaCache.setFileId(media.url, msg.audio.file_id, "audio").catch(() => {});
             }
           }
-          storage.incrementDownloads();
+          await storage.incrementDownloads();
           return;
         }
         throw err;
@@ -294,7 +294,7 @@ export async function sendMedia(
           mediaCache.setFileId(media.url, msg.document.file_id, "document").catch(() => {});
         }
       }
-      storage.incrementDownloads();
+      await storage.incrementDownloads();
       return;
     } catch (err: any) {
       if (
@@ -318,7 +318,7 @@ export async function sendMedia(
             mediaCache.setFileId(media.url, msg.document.file_id, "document").catch(() => {});
           }
         }
-        storage.incrementDownloads();
+        await storage.incrementDownloads();
         return;
       }
       throw err;
@@ -415,7 +415,7 @@ export async function sendMedia(
           }
         }
       }
-      storage.incrementDownloads();
+      await storage.incrementDownloads();
     }
   }
 }

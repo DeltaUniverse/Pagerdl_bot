@@ -14,6 +14,19 @@ export interface BotStats {
   mode: "polling" | "webhook";
 }
 
+export function parseKvNumber(val: any): number {
+  if (val == null) return 0;
+  if (typeof val === "number") return isNaN(val) ? 0 : val;
+  if (typeof val === "bigint") return Number(val);
+  if (typeof val === "object" && val !== null) {
+    if ("value" in val) {
+      return typeof val.value === "bigint" ? Number(val.value) : Number(val.value) || 0;
+    }
+  }
+  const n = Number(val);
+  return isNaN(n) ? 0 : n;
+}
+
 class StorageManager {
   private chatSettings = new Map<number, ChatSettings>();
   private activeChatIds = new Set<number>();
@@ -44,15 +57,8 @@ class StorageManager {
         // Load global stats
         const dlRes = await kv.get(["stats", "totalDownloads"]);
         if (dlRes && dlRes.value != null) {
-          const val = dlRes.value;
-          if (typeof val === "bigint") {
-            this.stats.totalDownloads = Number(val);
-          } else if (typeof val === "object" && "value" in val) {
-            this.stats.totalDownloads = Number(val.value);
-          } else {
-            const n = Number(val);
-            if (!isNaN(n)) this.stats.totalDownloads = n;
-          }
+          const parsed = parseKvNumber(dlRes.value);
+          this.stats.totalDownloads = Math.max(this.stats.totalDownloads, parsed);
         }
 
         // Load all saved chat settings
@@ -206,18 +212,33 @@ class StorageManager {
     this.stats.totalDownloads++;
 
     const kv = getKvSync() || (await getKv());
-    if (kv) {
-      try {
+    if (!kv) return;
+
+    try {
+      // @ts-ignore: Deno global
+      if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
         // @ts-ignore: Deno global
-        if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
-          // @ts-ignore: Deno global
-          await kv.atomic().mutate({ type: "sum", key: ["stats", "totalDownloads"], value: new Deno.KvU64(1n) }).commit();
-        } else {
-          await kv.set(["stats", "totalDownloads"], this.stats.totalDownloads);
-        }
-      } catch {
-        // Ignore background counter errors
+        const res = await kv.atomic().mutate({ type: "sum", key: ["stats", "totalDownloads"], value: new Deno.KvU64(1n) }).commit();
+        if (res.ok) return;
       }
+    } catch {
+      // Fall through to direct set if mutation fails
+    }
+
+    try {
+      const entry = await kv.get(["stats", "totalDownloads"]);
+      const current = parseKvNumber(entry?.value);
+      const next = Math.max(current + 1, this.stats.totalDownloads);
+      this.stats.totalDownloads = next;
+      // @ts-ignore: Deno global
+      if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
+        // @ts-ignore: Deno global
+        await kv.set(["stats", "totalDownloads"], new Deno.KvU64(BigInt(next)));
+      } else {
+        await kv.set(["stats", "totalDownloads"], next);
+      }
+    } catch (err) {
+      logger.debug("⚠️ [Deno KV] Failed to persist incremented downloads:", err);
     }
   }
 
@@ -230,15 +251,8 @@ class StorageManager {
       try {
         const dlRes = await kv.get(["stats", "totalDownloads"]);
         if (dlRes && dlRes.value != null) {
-          const val = dlRes.value;
-          if (typeof val === "bigint") {
-            this.stats.totalDownloads = Number(val);
-          } else if (typeof val === "object" && "value" in val) {
-            this.stats.totalDownloads = Number(val.value);
-          } else {
-            const n = Number(val);
-            if (!isNaN(n)) this.stats.totalDownloads = n;
-          }
+          const parsed = parseKvNumber(dlRes.value);
+          this.stats.totalDownloads = Math.max(this.stats.totalDownloads, parsed);
         }
         // Sync all active chats from Deno KV
         const chatsIter = kv.list({ prefix: ["active_chats"] });
@@ -247,6 +261,12 @@ class StorageManager {
           const chatId = key[key.length - 1];
           if (typeof chatId === "number") {
             this.activeChatIds.add(chatId);
+          }
+        }
+        const settingsIter = kv.list({ prefix: ["settings"] });
+        for await (const entry of settingsIter) {
+          if (entry.value && typeof entry.value.chatId === "number") {
+            this.activeChatIds.add(entry.value.chatId);
           }
         }
       } catch {

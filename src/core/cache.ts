@@ -45,12 +45,14 @@ class CacheManager {
       try {
         const hitsRes = await kv.get(["stats", "cache_hits"]);
         if (hitsRes && hitsRes.value != null) {
-          this.hits = parseKvNumber(hitsRes.value);
+          const parsed = parseKvNumber(hitsRes.value);
+          this.hits = Math.max(this.hits, parsed);
         }
 
         const missesRes = await kv.get(["stats", "cache_misses"]);
         if (missesRes && missesRes.value != null) {
-          this.misses = parseKvNumber(missesRes.value);
+          const parsed = parseKvNumber(missesRes.value);
+          this.misses = Math.max(this.misses, parsed);
         }
 
         logger.info(`🗄️ [Cache] Preloaded stats from Deno KV: ${this.hits} hits / ${this.misses} misses.`);
@@ -62,63 +64,69 @@ class CacheManager {
     this.isInitialized = true;
   }
 
-  private recordHit(): void {
+  private async recordHit(): Promise<void> {
     this.hits++;
-    const kv = getKvSync();
-    if (kv) {
-      try {
+    const kv = getKvSync() || (await getKv());
+    if (!kv) return;
+
+    try {
+      // @ts-ignore: Deno global
+      if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
         // @ts-ignore: Deno global
-        if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
-          // @ts-ignore: Deno global
-          kv.atomic().mutate({ type: "sum", key: ["stats", "cache_hits"], value: new Deno.KvU64(1n) }).commit().catch(() => {});
-        } else {
-          kv.set(["stats", "cache_hits"], this.hits).catch(() => {});
-        }
-      } catch {
-        // Ignore background counter errors
+        const res = await kv.atomic().mutate({ type: "sum", key: ["stats", "cache_hits"], value: new Deno.KvU64(1n) }).commit();
+        if (res.ok) return;
       }
-    } else {
-      getKv().then((asyncKv) => {
-        if (asyncKv) {
-          // @ts-ignore: Deno global
-          if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
-            // @ts-ignore: Deno global
-            asyncKv.atomic().mutate({ type: "sum", key: ["stats", "cache_hits"], value: new Deno.KvU64(1n) }).commit().catch(() => {});
-          } else {
-            asyncKv.set(["stats", "cache_hits"], this.hits).catch(() => {});
-          }
-        }
-      }).catch(() => {});
+    } catch {
+      // Fall through to resilient set
+    }
+
+    try {
+      const entry = await kv.get(["stats", "cache_hits"]);
+      const current = parseKvNumber(entry?.value);
+      const next = Math.max(current + 1, this.hits);
+      this.hits = next;
+      // @ts-ignore: Deno global
+      if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
+        // @ts-ignore: Deno global
+        await kv.set(["stats", "cache_hits"], new Deno.KvU64(BigInt(next)));
+      } else {
+        await kv.set(["stats", "cache_hits"], next);
+      }
+    } catch {
+      // Ignore background counter errors
     }
   }
 
-  private recordMiss(): void {
+  private async recordMiss(): Promise<void> {
     this.misses++;
-    const kv = getKvSync();
-    if (kv) {
-      try {
+    const kv = getKvSync() || (await getKv());
+    if (!kv) return;
+
+    try {
+      // @ts-ignore: Deno global
+      if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
         // @ts-ignore: Deno global
-        if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
-          // @ts-ignore: Deno global
-          kv.atomic().mutate({ type: "sum", key: ["stats", "cache_misses"], value: new Deno.KvU64(1n) }).commit().catch(() => {});
-        } else {
-          kv.set(["stats", "cache_misses"], this.misses).catch(() => {});
-        }
-      } catch {
-        // Ignore background counter errors
+        const res = await kv.atomic().mutate({ type: "sum", key: ["stats", "cache_misses"], value: new Deno.KvU64(1n) }).commit();
+        if (res.ok) return;
       }
-    } else {
-      getKv().then((asyncKv) => {
-        if (asyncKv) {
-          // @ts-ignore: Deno global
-          if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
-            // @ts-ignore: Deno global
-            asyncKv.atomic().mutate({ type: "sum", key: ["stats", "cache_misses"], value: new Deno.KvU64(1n) }).commit().catch(() => {});
-          } else {
-            asyncKv.set(["stats", "cache_misses"], this.misses).catch(() => {});
-          }
-        }
-      }).catch(() => {});
+    } catch {
+      // Fall through to resilient set
+    }
+
+    try {
+      const entry = await kv.get(["stats", "cache_misses"]);
+      const current = parseKvNumber(entry?.value);
+      const next = Math.max(current + 1, this.misses);
+      this.misses = next;
+      // @ts-ignore: Deno global
+      if (typeof Deno !== "undefined" && typeof Deno.KvU64 === "function") {
+        // @ts-ignore: Deno global
+        await kv.set(["stats", "cache_misses"], new Deno.KvU64(BigInt(next)));
+      } else {
+        await kv.set(["stats", "cache_misses"], next);
+      }
+    } catch {
+      // Ignore background counter errors
     }
   }
 
@@ -294,11 +302,13 @@ class CacheManager {
       try {
         const hitsRes = await kv.get(["stats", "cache_hits"]);
         if (hitsRes && hitsRes.value != null) {
-          this.hits = parseKvNumber(hitsRes.value);
+          const parsed = parseKvNumber(hitsRes.value);
+          this.hits = Math.max(this.hits, parsed);
         }
         const missesRes = await kv.get(["stats", "cache_misses"]);
         if (missesRes && missesRes.value != null) {
-          this.misses = parseKvNumber(missesRes.value);
+          const parsed = parseKvNumber(missesRes.value);
+          this.misses = Math.max(this.misses, parsed);
         }
       } catch {
         // Fallback to local memory
