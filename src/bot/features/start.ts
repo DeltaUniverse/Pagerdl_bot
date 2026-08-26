@@ -118,11 +118,15 @@ startFeature.hears(["🌐 Extractors", "Supported Extractors"], async (ctx) => {
 });
 
 startFeature.hears(["📊 Stats", "Stats"], async (ctx) => {
-  const { renderStatsDashboard } = await import("./stats.ts");
+  const { renderStatsDashboard, buildStatsKeyboard } = await import("./stats.ts");
   const { storage } = await import("../../core/storage.ts");
   storage.recordInvocation();
   const text = await renderStatsDashboard(ctx);
-  await ctx.reply(text);
+  const userId = ctx.from?.id || 0;
+  await ctx.reply(text, {
+    parse_mode: "Markdown",
+    reply_markup: buildStatsKeyboard(userId),
+  });
 });
 
 startFeature.hears(["📖 Help", "Help"], async (ctx) => {
