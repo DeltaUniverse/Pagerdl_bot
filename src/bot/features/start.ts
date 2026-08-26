@@ -121,10 +121,8 @@ startFeature.hears(["📊 Stats", "Stats"], async (ctx) => {
   const { renderStatsDashboard } = await import("./stats.ts");
   const { storage } = await import("../../core/storage.ts");
   storage.recordInvocation();
-  const { text, keyboard } = await renderStatsDashboard(ctx);
-  await ctx.reply(text, {
-    reply_markup: keyboard,
-  });
+  const text = await renderStatsDashboard(ctx);
+  await ctx.reply(text);
 });
 
 startFeature.hears(["📖 Help", "Help"], async (ctx) => {

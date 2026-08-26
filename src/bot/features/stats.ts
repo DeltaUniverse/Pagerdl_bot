@@ -1,4 +1,4 @@
-import { Composer, InlineKeyboard } from "grammy";
+import { Composer } from "grammy";
 import { MyContext } from "../context.ts";
 import { storage } from "../../core/storage.ts";
 import { mediaCache } from "../../core/cache.ts";
@@ -18,13 +18,7 @@ function formatUptimeCompact(ms: number): string {
   return `${seconds}s`;
 }
 
-export function getStatsKeyboard(): InlineKeyboard {
-  return new InlineKeyboard()
-    .text("🔄 Refresh Stats", "stats_refresh")
-    .url("🐙 GitHub", "https://github.com/DeltaUniverse/Pagerdl_bot");
-}
-
-export async function renderStatsDashboard(_ctx?: MyContext): Promise<{ text: string; keyboard: InlineKeyboard }> {
+export async function renderStatsDashboard(_ctx?: MyContext): Promise<string> {
   const stats = await storage.getLatestStats();
   const cacheStats = mediaCache.getStats();
   const isWebhook = config.botMode === "webhook";
@@ -49,7 +43,7 @@ export async function renderStatsDashboard(_ctx?: MyContext): Promise<{ text: st
   const runtimeVal = config.isDeno ? "Deno v2" : "Node.js";
   const frameworkVal = "grammY v1.35.0+";
 
-  const text = [
+  return [
     `# PagerDL — System Statistics`,
     ``,
     `## Runtime`,
@@ -74,29 +68,10 @@ export async function renderStatsDashboard(_ctx?: MyContext): Promise<{ text: st
     ``,
     `**Status:** Operational`,
   ].join("\n");
-
-  return { text, keyboard: getStatsKeyboard() };
 }
 
 statsFeature.command("stats", async (ctx) => {
   storage.recordInvocation();
-  const { text, keyboard } = await renderStatsDashboard(ctx);
-  await ctx.reply(text, {
-    reply_markup: keyboard,
-  });
-});
-
-statsFeature.callbackQuery("stats_refresh", async (ctx) => {
-  storage.recordInvocation();
-  await ctx.answerCallbackQuery({ text: "🔄 Stats refreshed!" });
-  const { text, keyboard } = await renderStatsDashboard(ctx);
-  try {
-    await ctx.editMessageText(text, {
-      reply_markup: keyboard,
-    });
-  } catch (err: any) {
-    if (!err?.message?.includes("message is not modified")) {
-      throw err;
-    }
-  }
+  const text = await renderStatsDashboard(ctx);
+  await ctx.reply(text);
 });
