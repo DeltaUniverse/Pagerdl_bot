@@ -240,6 +240,15 @@ class StorageManager {
             if (!isNaN(n)) this.stats.totalDownloads = n;
           }
         }
+        // Sync all active chats from Deno KV
+        const chatsIter = kv.list({ prefix: ["active_chats"] });
+        for await (const entry of chatsIter) {
+          const key = entry.key;
+          const chatId = key[key.length - 1];
+          if (typeof chatId === "number") {
+            this.activeChatIds.add(chatId);
+          }
+        }
       } catch {
         // Fallback to local memory
       }
