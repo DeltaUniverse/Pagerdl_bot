@@ -44,7 +44,15 @@ class StorageManager {
         // Load global stats
         const dlRes = await kv.get(["stats", "totalDownloads"]);
         if (dlRes && dlRes.value != null) {
-          this.stats.totalDownloads = Number(dlRes.value);
+          const val = dlRes.value;
+          if (typeof val === "bigint") {
+            this.stats.totalDownloads = Number(val);
+          } else if (typeof val === "object" && "value" in val) {
+            this.stats.totalDownloads = Number(val.value);
+          } else {
+            const n = Number(val);
+            if (!isNaN(n)) this.stats.totalDownloads = n;
+          }
         }
 
         // Load all saved chat settings
@@ -222,7 +230,15 @@ class StorageManager {
       try {
         const dlRes = await kv.get(["stats", "totalDownloads"]);
         if (dlRes && dlRes.value != null) {
-          this.stats.totalDownloads = Number(dlRes.value);
+          const val = dlRes.value;
+          if (typeof val === "bigint") {
+            this.stats.totalDownloads = Number(val);
+          } else if (typeof val === "object" && "value" in val) {
+            this.stats.totalDownloads = Number(val.value);
+          } else {
+            const n = Number(val);
+            if (!isNaN(n)) this.stats.totalDownloads = n;
+          }
         }
       } catch {
         // Fallback to local memory

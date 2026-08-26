@@ -14,6 +14,16 @@ export interface CacheStats {
   storedItems: number;
 }
 
+function parseKvNumber(val: any): number {
+  if (val == null) return 0;
+  if (typeof val === "bigint") return Number(val);
+  if (typeof val === "object" && "value" in val) {
+    return typeof val.value === "bigint" ? Number(val.value) : Number(val.value) || 0;
+  }
+  const n = Number(val);
+  return isNaN(n) ? 0 : n;
+}
+
 class CacheManager {
   private inMemoryCache = new Map<string, { val: any; expiresAt: number }>();
   private hits = 0;
@@ -35,12 +45,12 @@ class CacheManager {
       try {
         const hitsRes = await kv.get(["stats", "cache_hits"]);
         if (hitsRes && hitsRes.value != null) {
-          this.hits = Number(hitsRes.value);
+          this.hits = parseKvNumber(hitsRes.value);
         }
 
         const missesRes = await kv.get(["stats", "cache_misses"]);
         if (missesRes && missesRes.value != null) {
-          this.misses = Number(missesRes.value);
+          this.misses = parseKvNumber(missesRes.value);
         }
 
         logger.info(`🗄️ [Cache] Preloaded stats from Deno KV: ${this.hits} hits / ${this.misses} misses.`);
@@ -260,11 +270,11 @@ class CacheManager {
       try {
         const hitsRes = await kv.get(["stats", "cache_hits"]);
         if (hitsRes && hitsRes.value != null) {
-          this.hits = Number(hitsRes.value);
+          this.hits = parseKvNumber(hitsRes.value);
         }
         const missesRes = await kv.get(["stats", "cache_misses"]);
         if (missesRes && missesRes.value != null) {
-          this.misses = Number(missesRes.value);
+          this.misses = parseKvNumber(missesRes.value);
         }
       } catch {
         // Fallback to local memory
