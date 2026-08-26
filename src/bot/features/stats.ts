@@ -1,4 +1,4 @@
-import { Composer } from "grammy";
+import { Composer, InlineKeyboard } from "grammy";
 import { MyContext } from "../context.ts";
 import { storage } from "../../core/storage.ts";
 import { mediaCache } from "../../core/cache.ts";
@@ -6,52 +6,107 @@ import { config } from "../../config.ts";
 
 export const statsFeature = new Composer<MyContext>();
 
-function formatUptime(ms: number): string {
+function formatUptimeCompact(ms: number): string {
   const seconds = Math.floor((ms / 1000) % 60);
   const minutes = Math.floor((ms / (1000 * 60)) % 60);
   const hours = Math.floor((ms / (1000 * 60 * 60)) % 24);
   const days = Math.floor(ms / (1000 * 60 * 60 * 24));
 
-  const parts: string[] = [];
-  if (days > 0) parts.push(`${days}d`);
-  if (hours > 0) parts.push(`${hours}h`);
-  if (minutes > 0) parts.push(`${minutes}m`);
-  parts.push(`${seconds}s`);
-  return parts.join(" ");
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  if (minutes > 0) return `${minutes}m ${seconds}s`;
+  return `${seconds}s`;
 }
 
-statsFeature.command("stats", async (ctx) => {
+export function getStatsKeyboard(): InlineKeyboard {
+  return new InlineKeyboard()
+    .text("🔄 Refresh Stats", "stats_refresh")
+    .url("🐙 GitHub", "https://github.com/DeltaUniverse/Pagerdl_bot");
+}
+
+export async function renderStatsDashboard(_ctx?: MyContext): Promise<{ text: string; keyboard: InlineKeyboard }> {
   const stats = await storage.getLatestStats();
   const cacheStats = mediaCache.getStats();
   const isWebhook = config.botMode === "webhook";
 
-  const modeStr = isWebhook ? "⚡ Webhook (Serverless)" : "🔄 Long-Polling (Continuous)";
-  const uptimeLabel = isWebhook ? "Instance State" : "Uptime";
-  let uptimeValue: string;
+  // Runtime table values
+  const modeVal = isWebhook ? "Webhook" : "Polling";
+  const instanceVal = isWebhook
+    ? (stats.isColdStart ? "Cold · 0s" : `Hot · ${formatUptimeCompact(stats.uptimeMs)}`)
+    : `Hot · ${formatUptimeCompact(stats.uptimeMs)}`;
+  const reqVal = `#${stats.invocations || 1}`;
 
-  if (isWebhook) {
-    uptimeValue = stats.isColdStart
-      ? "❄️ Cold Start (First Invocation)"
-      : `🔥 Hot Instance (Warm for ${formatUptime(stats.uptimeMs)}, Req #${stats.invocations})`;
-  } else {
-    uptimeValue = formatUptime(stats.uptimeMs);
-  }
+  // Activity table values
+  const dlVal = String(stats.totalDownloads);
+  const chatsVal = String(stats.activeChats);
 
-  const runtime = config.isDeno ? "Deno v2 (Native SQLite/KV Engine)" : "Node.js (In-Memory)";
-  const dbStatus = stats.isDbActive ? "🟢 Connected (Deno KV ACID Store)" : "🟡 In-Memory Fallback";
+  // Storage table values
+  const dbVal = stats.isDbActive ? "Connected" : "Memory";
+  const engineVal = stats.isDbActive ? "Deno KV · ACID" : "In-Memory";
+  const cacheVal = `${cacheStats.hits}H / ${cacheStats.misses}M`;
 
-  const text = ctx.t("stats_title", {
-    mode: modeStr,
-    uptime_label: uptimeLabel,
-    uptime_value: uptimeValue,
-    total_downloads: stats.totalDownloads.toLocaleString(),
-    active_chats: stats.activeChats.toLocaleString(),
-    db_status: dbStatus,
-    cache_hits: cacheStats.hits,
-    cache_misses: cacheStats.misses,
-    runtime,
-    grammy_version: "v1.35.0+",
+  // Stack table values
+  const runtimeVal = config.isDeno ? "Deno v2" : "Node.js";
+  const frameworkVal = "grammY v1.45.1";
+
+  const text = [
+    `📊 <b>PagerDL — System Statistics</b>`,
+    ``,
+    `▫️ <b>Runtime</b>`,
+    `<pre>`,
+    `| Mode    | Instance    | Request |`,
+    `|---|---|---:|`,
+    `| ${modeVal.padEnd(7)} | ${instanceVal.padEnd(11)} | ${reqVal.padStart(7)} |`,
+    `</pre>`,
+    ``,
+    `▫️ <b>Activity</b>`,
+    `<pre>`,
+    `| Downloads | Active Chats |`,
+    `|---:|---:|`,
+    `| ${dlVal.padStart(9)} | ${chatsVal.padStart(12)} |`,
+    `</pre>`,
+    ``,
+    `▫️ <b>Storage</b>`,
+    `<pre>`,
+    `| Database  | Engine         | Cache   |`,
+    `|---|---|---|`,
+    `| ${dbVal.padEnd(9)} | ${engineVal.padEnd(14)} | ${cacheVal.padEnd(7)} |`,
+    `</pre>`,
+    ``,
+    `▫️ <b>Stack</b>`,
+    `<pre>`,
+    `| Runtime | Framework      |`,
+    `|---|---|`,
+    `| ${runtimeVal.padEnd(7)} | ${frameworkVal.padEnd(14)} |`,
+    `</pre>`,
+    ``,
+    `<b>Status:</b> 🟢 Operational`,
+  ].join("\n");
+
+  return { text, keyboard: getStatsKeyboard() };
+}
+
+statsFeature.command("stats", async (ctx) => {
+  storage.recordInvocation();
+  const { text, keyboard } = await renderStatsDashboard(ctx);
+  await ctx.reply(text, {
+    parse_mode: "HTML",
+    reply_markup: keyboard,
   });
+});
 
-  await ctx.reply(text, { parse_mode: "HTML" });
+statsFeature.callbackQuery("stats_refresh", async (ctx) => {
+  storage.recordInvocation();
+  await ctx.answerCallbackQuery({ text: "🔄 Stats refreshed!" });
+  const { text, keyboard } = await renderStatsDashboard(ctx);
+  try {
+    await ctx.editMessageText(text, {
+      parse_mode: "HTML",
+      reply_markup: keyboard,
+    });
+  } catch (err: any) {
+    if (!err?.message?.includes("message is not modified")) {
+      throw err;
+    }
+  }
 });
