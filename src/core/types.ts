@@ -31,6 +31,8 @@ export interface Media {
   raw?: unknown;
 }
 
+export type VideoQuality = "best" | "1080p" | "720p" | "480p" | "360p";
+
 export interface ChatSettings {
   chatId: number;
   type: "private" | "group" | "supergroup" | "channel";
@@ -40,6 +42,7 @@ export interface ChatSettings {
   silent: boolean;
   nsfw: boolean;
   deleteLinks: boolean;
+  defaultQuality: VideoQuality;
   disabledExtractors: string[];
   updatedAt: number;
 }

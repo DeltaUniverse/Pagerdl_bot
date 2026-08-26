@@ -186,6 +186,13 @@ export const config = {
   get defaultDeleteLinks(): boolean {
     return getEnv("DEFAULT_DELETE_LINKS", "false").toLowerCase() === "true";
   },
+  get defaultQuality(): "best" | "1080p" | "720p" | "480p" | "360p" {
+    const q = getEnv("DEFAULT_QUALITY", "best").toLowerCase();
+    if (["best", "1080p", "720p", "480p", "360p"].includes(q)) {
+      return q as any;
+    }
+    return "best";
+  },
 
   // Ephemeral Messages TTL
   get ephemDefaultTtlMs(): number {

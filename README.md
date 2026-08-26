@@ -27,6 +27,7 @@
   - Eliminates chat clutter! Status messages (`🔍 Analyzing...` $\rightarrow$ `📥 Downloading...` $\rightarrow$ `📤 Uploading...`) automatically delete themselves once media is delivered or on error.
 
 - **⚙️ Interactive Chat Settings & Admin Controls:**
+  - **Video Quality:** Customize default resolution (`Best 1080p+`, `HD 720p`, `Medium 480p`, `Data Saver 360p`).
   - **Language Selector:** English, Spanish, Russian, Indonesian (extensible i18n).
   - **Captions Toggle:** Choose between media with source captions or clean media.
   - **Album Limits:** Customize maximum items per album (1, 5, 10, 15, 20).
@@ -35,8 +36,9 @@
   - **Delete Links:** Automatically clean up the sender's original link in groups.
   - **Extractors Manager:** Disable or enable specific platforms per chat.
 
-- **🔍 Inline Mode Support:**
-  - Use anywhere in Telegram: type `@pagerdl_bot <URL>` into any chat for instant media previews and direct posting.
+- **🔍 Rich Inline Mode Support:**
+  - **Quick Cards & Settings:** Type `@pagerdl_bot` without links in any chat to view instant settings cards, change video quality, or view supported extractors.
+  - **Direct Posting:** Type `@pagerdl_bot <URL>` in any chat for instant media previews and direct posting.
 
 - **🏗️ Dual Runtime (Node.js & Deno Serverless):**
   - Run locally or on VPS with Node.js & `@grammyjs/runner` with `sequentialize` per chat.

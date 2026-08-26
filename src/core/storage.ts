@@ -73,11 +73,14 @@ class StorageManager {
         silent: config.defaultSilentMode,
         nsfw: config.defaultNsfw,
         deleteLinks: config.defaultDeleteLinks,
+        defaultQuality: config.defaultQuality,
         disabledExtractors: [],
         updatedAt: Date.now(),
       };
       this.chatSettings.set(chatId, settings);
       this.persistChatSettings(settings).catch(() => {});
+    } else if (!settings.defaultQuality) {
+      settings.defaultQuality = config.defaultQuality;
     }
     return settings;
   }

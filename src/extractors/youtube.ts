@@ -102,7 +102,18 @@ export const youtubeExtractor: Extractor = {
               (f: any) => f.vcodec !== "none" && f.acodec !== "none" && f.url
             );
             if (muxed.length > 0) {
-              videoUrl = muxed[muxed.length - 1].url;
+              const quality = ctx.chatSettings?.defaultQuality || "best";
+              let selected = muxed[muxed.length - 1]; // Default highest
+
+              if (quality === "720p") {
+                selected = muxed.find((f: any) => f.height <= 720) || selected;
+              } else if (quality === "480p") {
+                selected = muxed.find((f: any) => f.height <= 480) || muxed[0];
+              } else if (quality === "360p") {
+                selected = muxed.find((f: any) => f.height <= 360) || muxed[0];
+              }
+
+              videoUrl = selected.url;
             }
           }
 

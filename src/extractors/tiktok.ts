@@ -136,7 +136,8 @@ export const tiktokExtractor: Extractor = {
         }
 
         // Single Video
-        const rawVideoUrl = item.hdplay || item.play;
+        const preferHd = ctx.chatSettings?.defaultQuality !== "480p" && ctx.chatSettings?.defaultQuality !== "360p";
+        const rawVideoUrl = preferHd ? (item.hdplay || item.play) : (item.play || item.hdplay);
         const videoUrl = ensureAbsoluteUrl(rawVideoUrl);
 
         if (videoUrl) {
