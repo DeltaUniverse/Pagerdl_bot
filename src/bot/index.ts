@@ -46,6 +46,7 @@ import { extractorsFeature } from "./features/extractors.ts";
 import { statsFeature } from "./features/stats.ts";
 import { inlineFeature } from "./features/inline.ts";
 import { downloaderFeature } from "./features/downloader.ts";
+import { richMessageFeature } from "./features/rich-message.ts";
 
 export function createBot(token = config.botToken): Bot<MyContext> {
   const bot = new Bot<MyContext>(token, {
@@ -84,6 +85,7 @@ export function createBot(token = config.botToken): Bot<MyContext> {
   bot.use(statsFeature);
   bot.use(inlineFeature);
   bot.use(downloaderFeature);
+  bot.use(richMessageFeature);
 
   // 4. Global Error Catching
   bot.catch(handleError);

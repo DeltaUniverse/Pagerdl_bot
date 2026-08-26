@@ -118,26 +118,48 @@ startFeature.hears(["🌐 Extractors", "Supported Extractors"], async (ctx) => {
 });
 
 startFeature.hears(["📊 Stats", "Stats"], async (ctx) => {
-  const storageModule = await import("../../core/storage.ts");
-  const stats = storageModule.storage.getStats();
-  const uptimeSec = Math.floor(stats.uptimeMs / 1000);
-  const hours = Math.floor(uptimeSec / 3600);
-  const minutes = Math.floor((uptimeSec % 3600) / 60);
-  const seconds = uptimeSec % 60;
-  const uptimeStr = `${hours}h ${minutes}m ${seconds}s`;
+  const { storage } = await import("../../core/storage.ts");
+  const { mediaCache } = await import("../../core/cache.ts");
+  const { config } = await import("../../config.ts");
 
-  const cacheModule = await import("../../core/cache.ts");
-  const cacheStats = cacheModule.mediaCache.getStats();
+  const stats = await storage.getLatestStats();
+  const cacheStats = mediaCache.getStats();
+  const isWebhook = config.botMode === "webhook";
+
+  const modeStr = isWebhook ? "⚡ Webhook (Serverless)" : "🔄 Long-Polling (Continuous)";
+  const uptimeLabel = isWebhook ? "Instance State" : "Uptime";
+
+  const formatUptime = (ms: number) => {
+    const s = Math.floor((ms / 1000) % 60);
+    const m = Math.floor((ms / (1000 * 60)) % 60);
+    const h = Math.floor((ms / (1000 * 60 * 60)) % 24);
+    const d = Math.floor(ms / (1000 * 60 * 60 * 24));
+    const parts: string[] = [];
+    if (d > 0) parts.push(`${d}d`);
+    if (h > 0) parts.push(`${h}h`);
+    if (m > 0) parts.push(`${m}m`);
+    parts.push(`${s}s`);
+    return parts.join(" ");
+  };
+
+  const uptimeValue = isWebhook
+    ? (stats.isColdStart ? "❄️ Cold Start (First Invocation)" : `🔥 Hot Instance (Warm for ${formatUptime(stats.uptimeMs)}, Req #${stats.invocations})`)
+    : formatUptime(stats.uptimeMs);
+
+  const runtime = config.isDeno ? "Deno v2 (Native SQLite/KV Engine)" : "Node.js (In-Memory)";
+  const dbStatus = stats.isDbActive ? "🟢 Connected (Deno KV ACID Store)" : "🟡 In-Memory Fallback";
 
   const text = ctx.t("stats_title", {
-    uptime: uptimeStr,
-    total_downloads: stats.totalDownloads,
-    active_chats: stats.activeChats,
-    db_status: stats.isDbActive ? "✅ Deno KV Connected" : "⚡ In-Memory",
+    mode: modeStr,
+    uptime_label: uptimeLabel,
+    uptime_value: uptimeValue,
+    total_downloads: stats.totalDownloads.toLocaleString(),
+    active_chats: stats.activeChats.toLocaleString(),
+    db_status: dbStatus,
     cache_hits: cacheStats.hits,
     cache_misses: cacheStats.misses,
-    runtime: typeof (globalThis as any).Deno !== "undefined" ? "🦕 Deno 2.x" : "🟢 Node.js",
-    grammy_version: "1.45.1",
+    runtime,
+    grammy_version: "v1.45.1",
   });
 
   await ctx.reply(text, { parse_mode: "HTML" });
