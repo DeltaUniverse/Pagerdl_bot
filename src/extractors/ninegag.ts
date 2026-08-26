@@ -8,7 +8,7 @@ export const ninegagExtractor: Extractor = {
   urlPatterns: [/https?:\/\/(?:www\.)?9gag\.com\/gag\/([a-zA-Z0-9]+)/i],
   async extract(rawUrl: string, ctx: ExtractorContext): Promise<Media | null> {
     try {
-      ctx.log(`Fetching 9GAG post ${rawUrl}...`);
+      ctx.debug(`Fetching 9GAG post ${rawUrl}...`);
       const res = await request(rawUrl, {
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -26,6 +26,7 @@ export const ninegagExtractor: Extractor = {
 
       if (videoMatch) {
         const videoUrl = videoMatch[1] || videoMatch[0];
+        ctx.info(`Successfully extracted 9GAG video`);
         return createVideoMedia({
           url: rawUrl,
           extractorId: "ninegag",
@@ -36,6 +37,7 @@ export const ninegagExtractor: Extractor = {
 
       if (imageMatch) {
         const imageUrl = imageMatch[1] || imageMatch[0];
+        ctx.info(`Successfully extracted 9GAG image`);
         return createMedia({
           url: rawUrl,
           extractorId: "ninegag",
@@ -53,7 +55,7 @@ export const ninegagExtractor: Extractor = {
         });
       }
     } catch (err) {
-      ctx.error(`9GAG extraction failed: ${err instanceof Error ? err.message : String(err)}`);
+      ctx.debug(`9GAG extraction failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     return null;

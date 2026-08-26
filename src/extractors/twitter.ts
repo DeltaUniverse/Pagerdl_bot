@@ -19,7 +19,7 @@ export const twitterExtractor: Extractor = {
 
     // Use FxTwitter / VxTwitter public API for high-resolution media extraction
     try {
-      ctx.log(`Fetching Twitter/X status ${tweetId} metadata...`);
+      ctx.debug(`Fetching Twitter/X status ${tweetId} metadata...`);
       const apiUrl = `https://api.fxtwitter.com/status/${tweetId}`;
       const data = await fetchJson<{
         code: number;
@@ -69,6 +69,7 @@ export const twitterExtractor: Extractor = {
               id: `photo_${i}`,
               formats: [{ type: "photo", url: p.url }],
             }));
+            ctx.info(`Successfully extracted Twitter/X photo(s) via FxTwitter`);
             return createMedia({
               url: rawUrl,
               extractorId: "twitter",
@@ -80,6 +81,7 @@ export const twitterExtractor: Extractor = {
           }
           if (tweet.media?.videos && tweet.media.videos.length > 0) {
             const v = tweet.media.videos[0];
+            ctx.info(`Successfully extracted Twitter/X video via FxTwitter`);
             return createVideoMedia({
               url: rawUrl,
               extractorId: "twitter",
@@ -110,6 +112,7 @@ export const twitterExtractor: Extractor = {
           ],
         }));
 
+        ctx.info(`Successfully extracted Twitter/X media (${items.length} items) via FxTwitter`);
         return createMedia({
           url: rawUrl,
           extractorId: "twitter",
@@ -120,7 +123,7 @@ export const twitterExtractor: Extractor = {
         });
       }
     } catch (err) {
-      ctx.warn(`FxTwitter API failed: ${err instanceof Error ? err.message : String(err)}, trying VxTwitter API...`);
+      ctx.debug(`FxTwitter API failed: ${err instanceof Error ? err.message : String(err)}, trying VxTwitter API...`);
     }
 
     // Backup: VxTwitter API
@@ -156,6 +159,7 @@ export const twitterExtractor: Extractor = {
             ],
           }));
 
+          ctx.info(`Successfully extracted Twitter/X media via VxTwitter`);
           return createMedia({
             url: rawUrl,
             extractorId: "twitter",
@@ -166,7 +170,7 @@ export const twitterExtractor: Extractor = {
         }
       }
     } catch (err) {
-      ctx.error(`VxTwitter API also failed: ${err instanceof Error ? err.message : String(err)}`);
+      ctx.debug(`VxTwitter API also failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     return null;

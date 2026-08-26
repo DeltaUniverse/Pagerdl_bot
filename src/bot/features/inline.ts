@@ -3,6 +3,7 @@ import { MyContext } from "../context.ts";
 import { extractMedia, findExtractor } from "../../extractors/index.ts";
 import { formatCaption } from "../../core/send.ts";
 import { getQualityLabel } from "./settings.ts";
+import { logger } from "../../core/logger.ts";
 
 export const inlineFeature = new Composer<MyContext>();
 
@@ -152,7 +153,7 @@ inlineFeature.on("inline_query", async (ctx) => {
       is_personal: false,
     });
   } catch (err) {
-    console.error("[Inline] Query failed:", err);
+    logger.error("[Inline] Query failed:", err);
     await ctx.answerInlineQuery([], { cache_time: 0, is_personal: true });
   }
 });

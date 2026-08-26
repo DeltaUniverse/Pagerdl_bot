@@ -16,7 +16,7 @@ export const soundcloudExtractor: Extractor = {
     }
 
     try {
-      ctx.log(`Fetching SoundCloud track from ${targetUrl}...`);
+      ctx.debug(`Fetching SoundCloud track from ${targetUrl}...`);
       // Use SoundCloud oEmbed API to get title, author, and artwork
       const oembedUrl = `https://soundcloud.com/oembed?format=json&url=${encodeURIComponent(targetUrl)}`;
       const oembed = await fetchJson<{
@@ -50,6 +50,7 @@ export const soundcloudExtractor: Extractor = {
       }
 
       if (audioUrl) {
+        ctx.info(`Successfully extracted SoundCloud track: ${oembed?.title || targetUrl}`);
         return createAudioMedia({
           url: rawUrl,
           extractorId: "soundcloud",
@@ -60,7 +61,7 @@ export const soundcloudExtractor: Extractor = {
         });
       }
     } catch (err) {
-      ctx.error(`SoundCloud extraction failed: ${err instanceof Error ? err.message : String(err)}`);
+      ctx.debug(`SoundCloud extraction failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     return null;

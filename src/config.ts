@@ -199,6 +199,15 @@ export const config = {
     return parseInt(getEnv("EPHEM_DEFAULT_TTL_MS", "8000"), 10) || 8000;
   },
 
+  // Logging level: "debug" | "info" | "warn" | "error" | "silent"
+  get logLevel(): "debug" | "info" | "warn" | "error" | "silent" {
+    const l = getEnv("LOG_LEVEL", "info").toLowerCase();
+    if (["debug", "info", "warn", "error", "silent"].includes(l)) {
+      return l as any;
+    }
+    return "info";
+  },
+
   // Runtime information
   get isDeno(): boolean {
     return typeof (globalThis as any).Deno !== "undefined";

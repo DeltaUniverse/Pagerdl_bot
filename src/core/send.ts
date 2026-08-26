@@ -3,6 +3,7 @@ import { InputMediaPhoto, InputMediaVideo } from "grammy/types";
 import { ChatSettings, Media } from "./types.ts";
 import { storage } from "./storage.ts";
 import { mediaCache } from "./cache.ts";
+import { logger } from "./logger.ts";
 
 /**
  * Format caption based on chat settings and media metadata.
@@ -65,7 +66,7 @@ export function createStreamingInputFile(
     if (!res.ok || !res.body) {
       throw new Error(`Failed to stream media from ${url} (HTTP ${res.status})`);
     }
-    return res.body;
+    return res.body as any;
   }, filename);
 }
 
@@ -130,7 +131,7 @@ export async function sendMedia(
             err?.message?.includes("failed to get HTTP URL content") ||
             err?.error_code === 400)
         ) {
-          console.warn(`[SendMedia] Telegram failed to fetch URL ${format.url}. Streaming via InputFile...`);
+          logger.debug(`[SendMedia] Telegram failed to fetch URL ${format.url}. Streaming via InputFile...`);
           const streamFile = createStreamingInputFile(format.url, format.headers, "video.mp4");
           const msg = await ctx.replyWithVideo(streamFile, {
             caption,
@@ -181,7 +182,7 @@ export async function sendMedia(
             err?.message?.includes("failed to get HTTP URL content") ||
             err?.error_code === 400)
         ) {
-          console.warn(`[SendMedia] Telegram failed to fetch photo URL. Streaming via InputFile...`);
+          logger.debug(`[SendMedia] Telegram failed to fetch photo URL. Streaming via InputFile...`);
           const streamFile = createStreamingInputFile(format.url, format.headers, "photo.jpg");
           const msg = await ctx.replyWithPhoto(streamFile, {
             caption,
@@ -231,7 +232,7 @@ export async function sendMedia(
             err?.message?.includes("failed to get HTTP URL content") ||
             err?.error_code === 400)
         ) {
-          console.warn(`[SendMedia] Telegram failed to fetch audio URL. Streaming via InputFile...`);
+          logger.debug(`[SendMedia] Telegram failed to fetch audio URL. Streaming via InputFile...`);
           const streamFile = createStreamingInputFile(format.url, format.headers, "audio.mp3");
           const msg = await ctx.replyWithAudio(streamFile, {
             caption,
@@ -278,7 +279,7 @@ export async function sendMedia(
           err?.message?.includes("failed to get HTTP URL content") ||
           err?.error_code === 400)
       ) {
-        console.warn(`[SendMedia] Telegram failed to fetch document URL. Streaming via InputFile...`);
+        logger.debug(`[SendMedia] Telegram failed to fetch document URL. Streaming via InputFile...`);
         const streamFile = createStreamingInputFile(format.url, format.headers, "file.bin");
         const msg = await ctx.replyWithDocument(streamFile, {
           caption,

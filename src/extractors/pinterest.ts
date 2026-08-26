@@ -13,7 +13,7 @@ export const pinterestExtractor: Extractor = {
   async extract(rawUrl: string, ctx: ExtractorContext): Promise<Media | null> {
     let targetUrl = rawUrl;
     if (/pin\.it/i.test(targetUrl)) {
-      ctx.log("Resolving pin.it short URL...");
+      ctx.debug("Resolving pin.it short URL...");
       targetUrl = await fetchLocation(targetUrl);
     }
 
@@ -23,7 +23,7 @@ export const pinterestExtractor: Extractor = {
 
     // Strategy 1: btch-downloader API
     try {
-      ctx.log(`Attempting btch-downloader for Pinterest URL ${targetUrl}...`);
+      ctx.debug(`Attempting btch-downloader for Pinterest URL ${targetUrl}...`);
       const btchRes: any = await btchPinterest(targetUrl);
       if (btchRes && btchRes.status && btchRes.result) {
         const item: any = btchRes.result.result || btchRes.result;
@@ -36,7 +36,7 @@ export const pinterestExtractor: Extractor = {
           const firstFormat: any = Object.values(videoList)[0];
           const videoUrl = item.video_url || item.videos?.video_list?.V_720P?.url || firstFormat?.url;
           if (videoUrl) {
-            ctx.log(`Successfully extracted Pinterest video via btch-downloader: ${title || item.id}`);
+            ctx.info(`Successfully extracted Pinterest video via btch-downloader`);
             return createVideoMedia({
               url: rawUrl,
               extractorId: "pinterest",
@@ -51,7 +51,7 @@ export const pinterestExtractor: Extractor = {
         // Image
         const imageUrl = item.images?.orig?.url || item.image;
         if (imageUrl) {
-          ctx.log(`Successfully extracted Pinterest image via btch-downloader: ${title || item.id}`);
+          ctx.info(`Successfully extracted Pinterest image via btch-downloader`);
           return createMedia({
             url: rawUrl,
             extractorId: "pinterest",
@@ -72,13 +72,13 @@ export const pinterestExtractor: Extractor = {
         }
       }
     } catch (err) {
-      ctx.warn(`btch Pinterest extraction failed: ${err instanceof Error ? err.message : String(err)}`);
+      ctx.debug(`btch Pinterest extraction failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     // Strategy 2: Direct Pinterest PinResource API
     if (pinId) {
       try {
-        ctx.log(`Attempting Pinterest PinResource API for pin ${pinId}...`);
+        ctx.debug(`Attempting Pinterest PinResource API for pin ${pinId}...`);
         const endpoint = "https://www.pinterest.com/resource/PinResource/get/";
         const params = new URLSearchParams({
           source_url: `/pin/${pinId}/`,
@@ -105,6 +105,7 @@ export const pinterestExtractor: Extractor = {
               const videoList = data.videos.video_list;
               const bestFormat = videoList.V_720P || videoList.V_EXP7 || videoList.V_480P || Object.values(videoList)[0];
               if (bestFormat?.url) {
+                ctx.info(`Successfully extracted Pinterest video via PinResource API`);
                 return createVideoMedia({
                   url: rawUrl,
                   extractorId: "pinterest",
@@ -122,6 +123,7 @@ export const pinterestExtractor: Extractor = {
             // Image
             const imageUrl = data.images?.orig?.url || data.images?.["736x"]?.url;
             if (imageUrl) {
+              ctx.info(`Successfully extracted Pinterest image via PinResource API`);
               return createMedia({
                 url: rawUrl,
                 extractorId: "pinterest",
@@ -143,13 +145,13 @@ export const pinterestExtractor: Extractor = {
           }
         }
       } catch (err) {
-        ctx.warn(`Pinterest PinResource API failed: ${err instanceof Error ? err.message : String(err)}`);
+        ctx.debug(`Pinterest PinResource API failed: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
     // Strategy 3: HTML Scraper Fallback
     try {
-      ctx.log(`Fetching Pinterest HTML fallback for ${targetUrl}...`);
+      ctx.debug(`Fetching Pinterest HTML fallback for ${targetUrl}...`);
       const res = await fetch(targetUrl, {
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
@@ -166,6 +168,7 @@ export const pinterestExtractor: Extractor = {
 
       if (videoMatch) {
         const videoUrl = videoMatch[1] || videoMatch[0];
+        ctx.info(`Successfully extracted Pinterest video via HTML fallback`);
         return createVideoMedia({
           url: rawUrl,
           extractorId: "pinterest",
@@ -178,6 +181,7 @@ export const pinterestExtractor: Extractor = {
         let imageUrl = imageMatch[1] || imageMatch[0];
         imageUrl = imageUrl.replace(/\/\d+x\//, "/originals/");
 
+        ctx.info(`Successfully extracted Pinterest image via HTML fallback`);
         return createMedia({
           url: rawUrl,
           extractorId: "pinterest",
@@ -195,7 +199,7 @@ export const pinterestExtractor: Extractor = {
         });
       }
     } catch (err) {
-      ctx.error(`Pinterest HTML fallback failed: ${err instanceof Error ? err.message : String(err)}`);
+      ctx.debug(`Pinterest HTML fallback failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     return null;

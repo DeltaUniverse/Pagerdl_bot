@@ -1,6 +1,7 @@
 import { Middleware } from "grammy";
 import { MyContext, EphemManager, EphemStatusController } from "../context.ts";
 import { config } from "../../config.ts";
+import { logger } from "../../core/logger.ts";
 
 /**
  * Ephemeral message manager middleware ("Ephem").
@@ -61,7 +62,7 @@ export const ephemMiddleware: Middleware<MyContext> = async (ctx, next) => {
         msgId = msg.message_id;
         trackedMessageIds.push(msgId);
       } catch (err) {
-        console.warn("[Ephem] Failed to create initial status message:", err);
+        logger.debug("[Ephem] Failed to create initial status message:", err);
       }
 
       return {

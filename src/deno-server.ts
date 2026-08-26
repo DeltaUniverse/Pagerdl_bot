@@ -5,6 +5,7 @@ import { getKv } from "./core/kv.ts";
 import { storage } from "./core/storage.ts";
 import { mediaCache } from "./core/cache.ts";
 import { setupCronTasks } from "./core/cron.ts";
+import { logger } from "./core/logger.ts";
 
 // Initialize Deno KV database & cache before starting bot
 await getKv();
@@ -24,7 +25,7 @@ const handleUpdate = webhookCallback(bot, "std/http", {
  */
 // @ts-ignore: Deno global
 if (typeof Deno !== "undefined" && typeof Deno.serve === "function") {
-  console.log(`[Deno Serverless] Initializing webhook server on port ${config.port}...`);
+  logger.info(`[Deno Serverless] Initializing webhook server on port ${config.port}...`);
 
   // @ts-ignore: Deno global
   Deno.serve({ port: config.port }, async (req: Request) => {
@@ -58,7 +59,7 @@ if (typeof Deno !== "undefined" && typeof Deno.serve === "function") {
       try {
         return await handleUpdate(req);
       } catch (err) {
-        console.error("[Deno Webhook Error]:", err);
+        logger.error("[Deno Webhook Error]:", err);
         return new Response("Internal Server Error", { status: 500 });
       }
     }

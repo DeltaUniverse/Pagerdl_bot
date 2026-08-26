@@ -57,6 +57,8 @@ export interface ExtractorContext {
   url: string;
   chatSettings: ChatSettings;
   abortSignal?: AbortSignal;
+  debug: (msg: string) => void;
+  info: (msg: string) => void;
   log: (msg: string) => void;
   warn: (msg: string) => void;
   error: (msg: string) => void;

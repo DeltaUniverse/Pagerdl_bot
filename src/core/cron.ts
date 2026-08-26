@@ -1,5 +1,6 @@
 import { mediaCache } from "./cache.ts";
 import { storage } from "./storage.ts";
+import { logger } from "./logger.ts";
 
 /**
  * Register background scheduled jobs using Deno.cron (Deno v2 native cron scheduler).
@@ -14,14 +15,14 @@ export function setupCronTasks(): void {
         mediaCache.prune();
         const stats = storage.getStats();
         const cStats = mediaCache.getStats();
-        console.log(
+        logger.info(
           `⏱️ [Deno.cron] Hourly maintenance executed. Downloads: ${stats.totalDownloads}, Active chats: ${stats.activeChats}, Cache: ${cStats.hits} hits / ${cStats.misses} misses.`
         );
       });
 
-      console.log("⏰ [Deno Cron] Scheduled background maintenance tasks.");
+      logger.info("⏰ [Deno Cron] Scheduled background maintenance tasks.");
     } catch (err) {
-      console.warn("⚠️ [Deno Cron] Failed to register cron tasks:", err);
+      logger.warn("⚠️ [Deno Cron] Failed to register cron tasks:", err);
     }
   }
 }

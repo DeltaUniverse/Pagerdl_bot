@@ -3,6 +3,7 @@ import { run, sequentialize } from "@grammyjs/runner";
 import { webhookCallback } from "grammy";
 import { createBot } from "./bot/index.ts";
 import { config } from "./config.ts";
+import { logger } from "./core/logger.ts";
 
 export async function startNodeServer(): Promise<void> {
   const bot = createBot();
@@ -11,7 +12,7 @@ export async function startNodeServer(): Promise<void> {
   bot.use(sequentialize((ctx) => ctx.chat?.id.toString() ?? ctx.from?.id.toString()));
 
   if (config.botMode === "webhook") {
-    console.log(`[Node Webhook] Starting HTTP server on port ${config.port}...`);
+    logger.info(`[Node Webhook] Starting HTTP server on port ${config.port}...`);
     const server = http.createServer(
       webhookCallback(bot, "http", {
         secretToken: config.webhookSecret || undefined,
@@ -20,20 +21,20 @@ export async function startNodeServer(): Promise<void> {
     );
 
     server.listen(config.port, () => {
-      console.log(`[Node Webhook] Listening for Telegram updates on port ${config.port}`);
+      logger.info(`[Node Webhook] Listening for Telegram updates on port ${config.port}`);
     });
 
     const shutdown = () => {
-      console.log("[Node Webhook] Shutting down server...");
+      logger.info("[Node Webhook] Shutting down server...");
       server.close(() => process.exit(0));
     };
     process.once("SIGINT", shutdown);
     process.once("SIGTERM", shutdown);
   } else {
-    console.log("[Node Polling] Initializing concurrent runner with sequentialize...");
+    logger.info("[Node Polling] Initializing concurrent runner with sequentialize...");
     // Initialize bot info
     const botInfo = await bot.api.getMe();
-    console.log(`[Node Polling] Logged in as @${botInfo.username} (${botInfo.id})`);
+    logger.info(`[Node Polling] Logged in as @${botInfo.username} (${botInfo.id})`);
 
     const runner = run(bot, {
       runner: {
@@ -49,10 +50,10 @@ export async function startNodeServer(): Promise<void> {
       },
     });
 
-    console.log(`[Node Polling] @${botInfo.username} is running and listening for updates!`);
+    logger.info(`[Node Polling] @${botInfo.username} is running and listening for updates!`);
 
     const stopRunner = async () => {
-      console.log("[Node Polling] Stopping runner...");
+      logger.info("[Node Polling] Stopping runner...");
       if (runner.isRunning()) {
         await runner.stop();
       }

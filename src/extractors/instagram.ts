@@ -356,7 +356,7 @@ export const instagramExtractor: Extractor = {
       const username = profileMatch[1];
       const reserved = ["p", "reel", "reels", "tv", "stories", "share", "explore", "accounts", "developer", "about", "legal", "api"];
       if (!reserved.includes(username.toLowerCase())) {
-        ctx.log(`[Instagram] Extracting profile picture for user @${username}...`);
+        ctx.debug(`Extracting profile picture for user @${username}...`);
 
         // Try Method A: web_profile_info API
         try {
@@ -381,7 +381,7 @@ export const instagramExtractor: Extractor = {
                 const bio = user.biography ? `\n\n📝 <i>${user.biography}</i>` : "";
                 const caption = `👤 <b>${user.full_name || username}</b>${verified} (<code>@${username}</code>)\n👥 <b>Followers:</b> ${followers} | <b>Following:</b> ${following}\n📸 <b>Posts:</b> ${posts}${bio}\n\n🔗 <a href="https://www.instagram.com/${username}/">Instagram Profile</a>`;
 
-                ctx.log(`[Instagram] Successfully extracted HD profile picture for @${username}!`);
+                ctx.info(`Successfully extracted HD profile picture for @${username}`);
                 return createMedia({
                   url: rawUrl,
                   extractorId: "instagram",
@@ -403,7 +403,7 @@ export const instagramExtractor: Extractor = {
             }
           }
         } catch (err) {
-          ctx.warn(`[Instagram] web_profile_info failed: ${err instanceof Error ? err.message : String(err)}`);
+          ctx.debug(`web_profile_info failed: ${err instanceof Error ? err.message : String(err)}`);
         }
 
         // Try Method B: Bot User-Agent Fallback
@@ -423,7 +423,7 @@ export const instagramExtractor: Extractor = {
               const desc = ogDesc ? `\n\n📊 <i>${ogDesc.replace(/ - See Instagram photos.*$/i, "").trim()}</i>` : "";
               const caption = `👤 <b>${title}</b> (<code>@${username}</code>)${desc}\n\n🔗 <a href="https://www.instagram.com/${username}/">Instagram Profile</a>`;
 
-              ctx.log(`[Instagram] Extracted profile photo via Bot UA fallback for @${username}`);
+              ctx.info(`Extracted profile photo via Bot UA fallback for @${username}`);
               return createMedia({
                 url: rawUrl,
                 extractorId: "instagram",
@@ -435,7 +435,7 @@ export const instagramExtractor: Extractor = {
             }
           }
         } catch (err) {
-          ctx.warn(`[Instagram] Profile fallback error: ${err instanceof Error ? err.message : String(err)}`);
+          ctx.debug(`Profile fallback error: ${err instanceof Error ? err.message : String(err)}`);
         }
       }
     }
@@ -450,37 +450,37 @@ export const instagramExtractor: Extractor = {
 
     // Strategy 1: Embed GQL (Fastest, direct, and unthrottled for public reels & posts)
     try {
-      ctx.log(`[Instagram] Strategy 1: Parsing Embed GQL for shortcode ${shortcode}...`);
+      ctx.debug(`Strategy 1: Parsing Embed GQL for shortcode ${shortcode}...`);
       const embedNode = await fetchEmbedGQL(shortcode);
       if (embedNode) {
         const media = convertNodeToMedia(embedNode, cleanedUrl);
         if (media && media.items.length > 0) {
-          ctx.log(`[Instagram] Successfully extracted media via Embed GQL! (${media.items.length} item(s))`);
+          ctx.info(`Successfully extracted media via Embed GQL (${media.items.length} item(s))`);
           return media;
         }
       }
     } catch (err) {
-      ctx.warn(`[Instagram] Strategy 1 error: ${err instanceof Error ? err.message : String(err)}`);
+      ctx.debug(`Strategy 1 error: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     // Strategy 2: Direct GraphQL query
     try {
-      ctx.log(`[Instagram] Strategy 2: Querying Polaris GraphQL for shortcode ${shortcode}...`);
+      ctx.debug(`Strategy 2: Querying Polaris GraphQL for shortcode ${shortcode}...`);
       const gqlNode = await fetchGQLDirect(shortcode);
       if (gqlNode) {
         const media = convertNodeToMedia(gqlNode, cleanedUrl);
         if (media && media.items.length > 0) {
-          ctx.log(`[Instagram] Successfully extracted media via Direct GraphQL! (${media.items.length} item(s))`);
+          ctx.info(`Successfully extracted media via Direct GraphQL (${media.items.length} item(s))`);
           return media;
         }
       }
     } catch (err) {
-      ctx.warn(`[Instagram] Strategy 2 error: ${err instanceof Error ? err.message : String(err)}`);
+      ctx.debug(`Strategy 2 error: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     // Strategy 3: Fast Public Proxy Fallback
     try {
-      ctx.log(`[Instagram] Strategy 3: Querying Cobalt API proxy for ${cleanedUrl}...`);
+      ctx.debug(`Strategy 3: Querying Cobalt API proxy for ${cleanedUrl}...`);
       const cobaltRes = await fetch("https://co.wuk.sh/api/json", {
         method: "POST",
         headers: {
@@ -493,6 +493,7 @@ export const instagramExtractor: Extractor = {
       if (cobaltRes.ok) {
         const data = (await cobaltRes.json()) as { url?: string };
         if (data.url) {
+          ctx.info(`Successfully extracted media via Cobalt proxy`);
           return createMedia({
             url: cleanedUrl,
             extractorId: "instagram",
@@ -510,10 +511,10 @@ export const instagramExtractor: Extractor = {
         }
       }
     } catch (err) {
-      ctx.warn(`[Instagram] Strategy 3 error: ${err instanceof Error ? err.message : String(err)}`);
+      ctx.debug(`Strategy 3 error: ${err instanceof Error ? err.message : String(err)}`);
     }
 
-    ctx.error(`[Instagram] All extraction strategies failed for ${rawUrl}`);
+    ctx.error(`All extraction strategies failed for ${rawUrl}`);
     return null;
   },
 };

@@ -1,16 +1,18 @@
 import { config } from "./config.ts";
+import { logger } from "./core/logger.ts";
 
 async function main() {
   console.log("=================================================");
   console.log("             🚀 Pagerdl Telegram Bot             ");
   console.log("=================================================");
-  console.log(`Runtime: ${config.isDeno ? "Deno v2 (Native SQLite/KV Engine)" : "Node.js"}`);
-  console.log(`Mode:    ${config.botMode}`);
+  logger.info(`Runtime: ${config.isDeno ? "Deno v2 (Native SQLite/KV Engine)" : "Node.js"}`);
+  logger.info(`Mode:    ${config.botMode}`);
+  logger.info(`Log Level: ${config.logLevel}`);
   console.log("=================================================");
 
   const token = config.botToken;
   if (!token) {
-    console.error("❌ ERROR: BOT_TOKEN is missing! Please set BOT_TOKEN in your environment or .env file.");
+    logger.error("❌ ERROR: BOT_TOKEN is missing! Please set BOT_TOKEN in your environment or .env file.");
     if (config.isDeno) {
       // @ts-ignore: Deno global
       Deno.exit(1);
@@ -35,14 +37,14 @@ async function main() {
       try {
         // @ts-ignore: Deno global
         Deno.addSignalListener("SIGINT", async () => {
-          console.log("\n🛑 Shutting down gracefully...");
+          logger.info("🛑 Shutting down gracefully...");
           await closeKv();
           // @ts-ignore: Deno global
           Deno.exit(0);
         });
         // @ts-ignore: Deno global
         Deno.addSignalListener("SIGTERM", async () => {
-          console.log("\n🛑 Shutting down gracefully...");
+          logger.info("🛑 Shutting down gracefully...");
           await closeKv();
           // @ts-ignore: Deno global
           Deno.exit(0);
@@ -60,7 +62,7 @@ async function main() {
       const { createBot } = await import("./bot/index.ts");
       const bot = createBot(token);
       const botInfo = await bot.api.getMe();
-      console.log(`[Deno Polling] Logged in as @${botInfo.username}`);
+      logger.info(`[Deno Polling] Logged in as @${botInfo.username}`);
       await bot.start({
         allowed_updates: [
           "message",
@@ -70,7 +72,7 @@ async function main() {
           "chosen_inline_result",
         ],
         onStart: (info) => {
-          console.log(`[Deno Polling] @${info.username} is running and listening for updates!`);
+          logger.info(`[Deno Polling] @${info.username} is running and listening for updates!`);
         },
       });
     }
@@ -82,7 +84,7 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("Fatal error during startup:", err);
+  logger.error("Fatal error during startup:", err);
   if (typeof process !== "undefined") {
     process.exit(1);
   }

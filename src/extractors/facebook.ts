@@ -16,7 +16,7 @@ export const facebookExtractor: Extractor = {
     }
 
     try {
-      ctx.log(`Fetching Facebook video from ${targetUrl}...`);
+      ctx.debug(`Fetching Facebook video from ${targetUrl}...`);
       const res = await request(targetUrl, {
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -35,6 +35,7 @@ export const facebookExtractor: Extractor = {
         const videoUrl = rawVideoUrl.replace(/\\u0026/g, "&").replace(/\\/g, "");
         const title = titleMatch ? titleMatch[1].replace(/Facebook/i, "").trim() : undefined;
 
+        ctx.info(`Successfully extracted Facebook video`);
         return createVideoMedia({
           url: rawUrl,
           extractorId: "facebook",
@@ -43,7 +44,7 @@ export const facebookExtractor: Extractor = {
         });
       }
     } catch (err) {
-      ctx.error(`Facebook extraction failed: ${err instanceof Error ? err.message : String(err)}`);
+      ctx.debug(`Facebook extraction failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     return null;

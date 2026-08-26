@@ -1,10 +1,36 @@
-import { Bot, session } from "grammy";
+import { Bot, session, StorageAdapter } from "grammy";
 import { autoRetry } from "@grammyjs/auto-retry";
-import { DenoKVAdapter } from "@grammyjs/storage-denokv";
 import { MyContext } from "./context.ts";
+import { SessionData } from "../core/types.ts";
 import { config } from "../config.ts";
 import { handleError } from "../core/errors.ts";
 import { getKvSync } from "../core/kv.ts";
+
+class DenoKVSessionAdapter implements StorageAdapter<SessionData> {
+  constructor(private kv: any) {}
+  async read(key: string): Promise<SessionData | undefined> {
+    try {
+      const res = await this.kv.get(["sessions", key]);
+      return res?.value;
+    } catch {
+      return undefined;
+    }
+  }
+  async write(key: string, value: SessionData): Promise<void> {
+    try {
+      await this.kv.set(["sessions", key], value);
+    } catch {
+      // Ignore
+    }
+  }
+  async delete(key: string): Promise<void> {
+    try {
+      await this.kv.delete(["sessions", key]);
+    } catch {
+      // Ignore
+    }
+  }
+}
 
 // Middlewares
 import { loggerMiddleware } from "./middlewares/logger.ts";
@@ -43,7 +69,7 @@ export function createBot(token = config.botToken): Bot<MyContext> {
   bot.use(
     session({
       initial: () => ({}),
-      storage: kv ? new DenoKVAdapter(kv) : undefined,
+      storage: kv ? new DenoKVSessionAdapter(kv) : undefined,
     })
   );
 

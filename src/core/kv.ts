@@ -1,3 +1,5 @@
+import { logger } from "./logger.ts";
+
 /**
  * Deno KV Database Singleton & Schema Definitions
  * Provides persistent database operations for Deno v2 runtime.
@@ -11,7 +13,8 @@ let kvInitPromise: Promise<any> | null = null;
  * Initialize and get the Deno KV database instance.
  * Gracefully falls back if running outside Deno or KV is not enabled.
  */
-export async function getKv(): Promise<Deno.Kv | null> {
+// deno-lint-ignore no-explicit-any
+export async function getKv(): Promise<any> {
   // @ts-ignore: Deno global check
   if (typeof Deno === "undefined" || typeof Deno.openKv !== "function") {
     return null;
@@ -24,10 +27,10 @@ export async function getKv(): Promise<Deno.Kv | null> {
       try {
         // @ts-ignore: Deno global
         kvInstance = await Deno.openKv();
-        console.log("🗄️ [Deno KV] Database connected successfully.");
+        logger.info("🗄️ [Deno KV] Database connected successfully.");
         return kvInstance;
       } catch (err) {
-        console.warn("⚠️ [Deno KV] Failed to open KV database:", err);
+        logger.warn("⚠️ [Deno KV] Failed to open KV database:", err);
         return null;
       }
     })();
@@ -39,7 +42,8 @@ export async function getKv(): Promise<Deno.Kv | null> {
 /**
  * Synchronous getter if KV is already initialized.
  */
-export function getKvSync(): Deno.Kv | null {
+// deno-lint-ignore no-explicit-any
+export function getKvSync(): any {
   return kvInstance;
 }
 
@@ -52,9 +56,9 @@ export async function closeKv(): Promise<void> {
       await kvInstance.close();
       kvInstance = null;
       kvInitPromise = null;
-      console.log("🗄️ [Deno KV] Database connection closed.");
+      logger.info("🗄️ [Deno KV] Database connection closed.");
     } catch (err) {
-      console.warn("⚠️ [Deno KV] Error closing KV database:", err);
+      logger.warn("⚠️ [Deno KV] Error closing KV database:", err);
     }
   }
 }

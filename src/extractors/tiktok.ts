@@ -22,7 +22,7 @@ export const tiktokExtractor: Extractor = {
     // 1. Resolve short links
     let targetUrl = rawUrl;
     if (/vm\.tiktok\.com|vt\.tiktok\.com|\/t\//i.test(targetUrl)) {
-      ctx.log("Resolving TikTok short URL...");
+      ctx.debug("Resolving TikTok short URL...");
       targetUrl = await fetchLocation(targetUrl);
     }
 
@@ -31,7 +31,7 @@ export const tiktokExtractor: Extractor = {
     const isPost = /\/(?:video|photo|v|p)\/\d+/i.test(targetUrl);
     if (profileMatch && !isPost) {
       const username = profileMatch[1];
-      ctx.log(`[TikTok] Extracting profile picture for user @${username}...`);
+      ctx.debug(`Extracting profile picture for user @${username}...`);
 
       try {
         const res = await fetch(`https://www.tiktok.com/@${username}`, {
@@ -56,7 +56,7 @@ export const tiktokExtractor: Extractor = {
 
           const caption = `👤 <b>${name}</b> (<code>@${username}</code>)${statsFormatted}\n\n🔗 <a href="https://www.tiktok.com/@${username}">TikTok Profile</a>`;
 
-          ctx.log(`[TikTok] Successfully extracted profile picture for @${username}!`);
+          ctx.info(`Successfully extracted profile picture for @${username}`);
           return createMedia({
             url: targetUrl,
             extractorId: "tiktok",
@@ -76,7 +76,7 @@ export const tiktokExtractor: Extractor = {
           });
         }
       } catch (err) {
-        ctx.warn(`[TikTok] Profile extraction error: ${err instanceof Error ? err.message : String(err)}`);
+        ctx.debug(`Profile extraction error: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -87,7 +87,7 @@ export const tiktokExtractor: Extractor = {
 
     // Try Method A: Free public TikWM API for high quality watermark-free video & slideshow
     try {
-      ctx.log(`Fetching TikTok metadata via TikWM API for ${targetUrl}...`);
+      ctx.debug(`Fetching TikTok metadata via TikWM API for ${targetUrl}...`);
       const apiUrl = `https://www.tikwm.com/api/?url=${encodeURIComponent(targetUrl)}&count=12&cursor=0&web=1&hd=1`;
       const data = await fetchJson<{
         code: number;
@@ -125,6 +125,7 @@ export const tiktokExtractor: Extractor = {
             ],
           }));
 
+          ctx.info(`Successfully extracted TikTok slideshow (${mediaItems.length} photos) via TikWM`);
           return createMedia({
             url: targetUrl,
             extractorId: "tiktok",
@@ -141,6 +142,7 @@ export const tiktokExtractor: Extractor = {
         const videoUrl = ensureAbsoluteUrl(rawVideoUrl);
 
         if (videoUrl) {
+          ctx.info(`Successfully extracted TikTok video via TikWM`);
           return createVideoMedia({
             url: targetUrl,
             extractorId: "tiktok",
@@ -154,7 +156,7 @@ export const tiktokExtractor: Extractor = {
         }
       }
     } catch (err) {
-      ctx.warn(`TikWM API failed: ${err instanceof Error ? err.message : String(err)}, trying HTML parse...`);
+      ctx.debug(`TikWM API failed: ${err instanceof Error ? err.message : String(err)}, trying HTML parse...`);
     }
 
     // Try Method B: Web HTML Hydration data
@@ -188,6 +190,7 @@ export const tiktokExtractor: Extractor = {
                 },
               ],
             }));
+            ctx.info(`Successfully extracted TikTok slideshow (${mediaItems.length} photos) via HTML hydration`);
             return createMedia({
               url: targetUrl,
               extractorId: "tiktok",
@@ -198,6 +201,7 @@ export const tiktokExtractor: Extractor = {
           }
 
           if (video?.playAddr) {
+            ctx.info(`Successfully extracted TikTok video via HTML hydration`);
             return createVideoMedia({
               url: targetUrl,
               extractorId: "tiktok",
@@ -213,7 +217,7 @@ export const tiktokExtractor: Extractor = {
         }
       }
     } catch (err) {
-      ctx.error(`TikTok fallback HTML extraction failed: ${err instanceof Error ? err.message : String(err)}`);
+      ctx.debug(`TikTok fallback HTML extraction failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     return null;

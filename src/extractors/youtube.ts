@@ -54,10 +54,10 @@ export const youtubeExtractor: Extractor = {
 
     // Strategy 1: btch-downloader API (Fastest & most direct)
     try {
-      ctx.log(`Attempting btch-downloader for YouTube Short ${videoId}...`);
+      ctx.debug(`Attempting btch-downloader for YouTube Short ${videoId}...`);
       const btchRes = await btchYoutube(shortsUrl);
       if (btchRes && btchRes.status && btchRes.mp4) {
-        ctx.log(`Successfully extracted YouTube Short via btch-downloader: ${btchRes.title}`);
+        ctx.info(`Successfully extracted YouTube Short via btch-downloader: ${btchRes.title}`);
         return createVideoMedia({
           url: rawUrl,
           extractorId: "youtube",
@@ -72,14 +72,14 @@ export const youtubeExtractor: Extractor = {
         });
       }
     } catch (err) {
-      ctx.warn(`btch-downloader failed: ${err instanceof Error ? err.message : String(err)}`);
+      ctx.debug(`btch-downloader failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     // Strategy 2: yt-dlp native extraction (Ultra reliable)
     // @ts-ignore: Deno global
     if (typeof Deno !== "undefined" && typeof Deno.Command === "function") {
       try {
-        ctx.log(`Attempting yt-dlp extraction for YouTube Short ${videoId}...`);
+        ctx.debug(`Attempting yt-dlp extraction for YouTube Short ${videoId}...`);
         // @ts-ignore: Deno global
         const cmd = new Deno.Command("python", {
           args: ["-m", "yt_dlp", "-j", "--no-playlist", "--no-warnings", shortsUrl],
@@ -118,7 +118,7 @@ export const youtubeExtractor: Extractor = {
           }
 
           if (videoUrl) {
-            ctx.log(`Successfully extracted YouTube Short via yt-dlp: ${data.title}`);
+            ctx.info(`Successfully extracted YouTube Short via yt-dlp: ${data.title}`);
             return createVideoMedia({
               url: rawUrl,
               extractorId: "youtube",
@@ -132,7 +132,7 @@ export const youtubeExtractor: Extractor = {
         }
       } catch (err) {
         if (err instanceof UserFacingError) throw err;
-        ctx.warn(`yt-dlp extraction failed: ${err instanceof Error ? err.message : String(err)}`);
+        ctx.debug(`yt-dlp extraction failed: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -146,7 +146,7 @@ export const youtubeExtractor: Extractor = {
 
     for (const instance of invidiousInstances) {
       try {
-        ctx.log(`Trying Invidious instance ${instance} for YouTube video ${videoId}...`);
+        ctx.debug(`Trying Invidious instance ${instance} for YouTube video ${videoId}...`);
         const data = await fetchJson<{
           title?: string;
           author?: string;
@@ -168,6 +168,7 @@ export const youtubeExtractor: Extractor = {
           const stream = data.formatStreams[data.formatStreams.length - 1] || data.formatStreams[0];
           const thumbnail = data.videoThumbnails?.[0]?.url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 
+          ctx.info(`Successfully extracted YouTube Short via Invidious instance ${instance}`);
           return createVideoMedia({
             url: rawUrl,
             extractorId: "youtube",
@@ -180,7 +181,7 @@ export const youtubeExtractor: Extractor = {
         }
       } catch (err) {
         if (err instanceof UserFacingError) throw err;
-        ctx.warn(`Instance ${instance} error: ${err instanceof Error ? err.message : String(err)}`);
+        ctx.debug(`Instance ${instance} error: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 

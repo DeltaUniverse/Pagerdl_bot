@@ -1,6 +1,7 @@
 import { BotError, GrammyError, HttpError } from "grammy";
 import { MyContext } from "../bot/context.ts";
 import { t } from "../localization/index.ts";
+import { logger } from "./logger.ts";
 
 export class UserFacingError extends Error {
   constructor(message: string) {
@@ -17,14 +18,14 @@ export async function handleError(err: BotError<MyContext>): Promise<void> {
   const e = err.error;
   const updateId = ctx.update.update_id;
 
-  console.error(`[Error] Update ${updateId} failed:`, e);
+  logger.error(`[Error] Update ${updateId} failed:`, e);
 
   if (e instanceof GrammyError) {
-    console.error(`[GrammyError] Telegram API error (${e.error_code}): ${e.description}`);
+    logger.error(`[GrammyError] Telegram API error (${e.error_code}): ${e.description}`);
   } else if (e instanceof HttpError) {
-    console.error(`[HttpError] Telegram network connection error:`, e.message);
+    logger.error(`[HttpError] Telegram network connection error:`, e.message);
   } else {
-    console.error(`[RuntimeError] Unknown error:`, e);
+    logger.error(`[RuntimeError] Unknown error:`, e);
   }
 
   // Attempt to notify user with ephemeral warning

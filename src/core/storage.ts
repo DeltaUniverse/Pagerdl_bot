@@ -1,6 +1,7 @@
 import { ChatSettings } from "./types.ts";
 import { config } from "../config.ts";
 import { getKv, getKvSync } from "./kv.ts";
+import { logger } from "./logger.ts";
 
 class StorageManager {
   private chatSettings = new Map<number, ChatSettings>();
@@ -20,23 +21,23 @@ class StorageManager {
     if (kv) {
       try {
         // Load global stats
-        const dlRes = await kv.get<bigint | number>(["stats", "totalDownloads"]);
+        const dlRes = await kv.get(["stats", "totalDownloads"]);
         if (dlRes && dlRes.value != null) {
           this.stats.totalDownloads = Number(dlRes.value);
         }
 
         // Load all saved chat settings
-        const iter = kv.list<ChatSettings>({ prefix: ["settings"] });
+        const iter = kv.list({ prefix: ["settings"] });
         let count = 0;
         for await (const entry of iter) {
           if (entry.value && typeof entry.value.chatId === "number") {
-            this.chatSettings.set(entry.value.chatId, entry.value);
+            this.chatSettings.set(entry.value.chatId, entry.value as ChatSettings);
             count++;
           }
         }
-        console.log(`🗄️ [Deno KV] Preloaded ${count} chat settings and total downloads (${this.stats.totalDownloads}).`);
+        logger.info(`🗄️ [Deno KV] Preloaded ${count} chat settings and total downloads (${this.stats.totalDownloads}).`);
       } catch (err) {
-        console.warn("⚠️ [Deno KV] Error preloading data:", err);
+        logger.warn("⚠️ [Deno KV] Error preloading data:", err);
       }
     }
 
@@ -54,7 +55,7 @@ class StorageManager {
       await kv.set(["settings", settings.chatId], settings);
       await kv.set(["active_chats", settings.chatId], Date.now());
     } catch (err) {
-      console.warn(`⚠️ [Deno KV] Failed to persist settings for chat ${settings.chatId}:`, err);
+      logger.debug(`⚠️ [Deno KV] Failed to persist settings for chat ${settings.chatId}:`, err);
     }
   }
 

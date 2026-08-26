@@ -1,5 +1,6 @@
 import { Media, MediaType } from "./types.ts";
 import { getKv, getKvSync } from "./kv.ts";
+import { logger } from "./logger.ts";
 
 export interface CachedFileRecord {
   fileId: string;
@@ -50,13 +51,13 @@ class CacheManager {
 
     if (kv) {
       try {
-        const res = await kv.get<Media>(["cache", "media", norm]);
+        const res = await kv.get(["cache", "media", norm]);
         if (res && res.value) {
           this.hits++;
-          return res.value;
+          return res.value as Media;
         }
       } catch (err) {
-        console.warn("⚠️ [Cache] Error getting media from KV:", err);
+        logger.debug("⚠️ [Cache] Error getting media from KV:", err);
       }
     }
 
@@ -86,7 +87,7 @@ class CacheManager {
         await kv.set(["cache", "media", norm], media, { expireIn: ttlMs });
         return;
       } catch (err) {
-        console.warn("⚠️ [Cache] Error storing media in KV:", err);
+        logger.debug("⚠️ [Cache] Error storing media in KV:", err);
       }
     }
 
@@ -106,13 +107,13 @@ class CacheManager {
 
     if (kv) {
       try {
-        const res = await kv.get<CachedFileRecord>(["cache", "file_id", norm]);
+        const res = await kv.get(["cache", "file_id", norm]);
         if (res && res.value) {
           this.hits++;
-          return res.value;
+          return res.value as CachedFileRecord;
         }
       } catch (err) {
-        console.warn("⚠️ [Cache] Error getting file_id from KV:", err);
+        logger.debug("⚠️ [Cache] Error getting file_id from KV:", err);
       }
     }
 
@@ -152,7 +153,7 @@ class CacheManager {
         await kv.set(["cache", "file_id", norm], record, { expireIn: ttlMs });
         return;
       } catch (err) {
-        console.warn("⚠️ [Cache] Error storing file_id in KV:", err);
+        logger.debug("⚠️ [Cache] Error storing file_id in KV:", err);
       }
     }
 

@@ -5,6 +5,7 @@ import { downloadQueue } from "../../core/queue.ts";
 import { sendMedia } from "../../core/send.ts";
 import { mediaCache } from "../../core/cache.ts";
 import { UserFacingError } from "../../core/errors.ts";
+import { logger } from "../../core/logger.ts";
 
 export const downloaderFeature = new Composer<MyContext>();
 
@@ -110,12 +111,13 @@ downloaderFeature.on("message:text", async (ctx, next) => {
 
       // Cleanup ephemeral status message immediately
       await status.done();
+      logger.info(`[Downloader] Successfully processed ${extractor.displayName} link for chat ${ctx.chat.id}`);
     });
   } catch (err) {
     if (err instanceof UserFacingError) {
       await status.error(err.message);
     } else {
-      console.error(`[Downloader] Failed to process URL ${url}:`, err);
+      logger.error(`[Downloader] Failed to process URL ${url}:`, err);
       await status.error(ctx.t("err_generic"));
     }
   }

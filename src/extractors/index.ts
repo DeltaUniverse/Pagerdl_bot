@@ -1,4 +1,5 @@
 import { ChatSettings, Extractor, ExtractorContext, Media } from "../core/types.ts";
+import { logger } from "../core/logger.ts";
 import { tiktokExtractor } from "./tiktok.ts";
 import { instagramExtractor } from "./instagram.ts";
 import { twitterExtractor } from "./twitter.ts";
@@ -53,13 +54,17 @@ export async function extractMedia(
     return null;
   }
 
+  const scopedLogger = logger.createScope(extractor.displayName);
+
   const ctx: ExtractorContext = {
     url,
     chatSettings,
     abortSignal,
-    log: (msg: string) => console.log(`[${extractor.displayName}] ${msg}`),
-    warn: (msg: string) => console.warn(`[${extractor.displayName}] ⚠️ ${msg}`),
-    error: (msg: string) => console.error(`[${extractor.displayName}] ❌ ${msg}`),
+    debug: (msg: string) => scopedLogger.debug(msg),
+    info: (msg: string) => scopedLogger.info(msg),
+    log: (msg: string) => scopedLogger.debug(msg),
+    warn: (msg: string) => scopedLogger.warn(msg),
+    error: (msg: string) => scopedLogger.error(msg),
   };
 
   const media = await extractor.extract(url, ctx);

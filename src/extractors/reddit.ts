@@ -21,7 +21,7 @@ export const redditExtractor: Extractor = {
     const jsonUrl = `${cleanUrl}.json`;
 
     try {
-      ctx.log(`Fetching Reddit metadata from ${jsonUrl}...`);
+      ctx.debug(`Fetching Reddit metadata from ${jsonUrl}...`);
       const data = await fetchJson<any[]>(jsonUrl, {
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -41,6 +41,7 @@ export const redditExtractor: Extractor = {
       if (post.is_video && post.media?.reddit_video) {
         const video = post.media.reddit_video;
         const videoUrl = video.fallback_url;
+        ctx.info(`Successfully extracted Reddit video: ${title}`);
         return createVideoMedia({
           url: rawUrl,
           extractorId: "reddit",
@@ -60,6 +61,7 @@ export const redditExtractor: Extractor = {
         const cross = post.crosspost_parent_list[0];
         if (cross.is_video && cross.media?.reddit_video) {
           const video = cross.media.reddit_video;
+          ctx.info(`Successfully extracted Reddit crosspost video: ${title}`);
           return createVideoMedia({
             url: rawUrl,
             extractorId: "reddit",
@@ -88,6 +90,7 @@ export const redditExtractor: Extractor = {
           }
         }
         if (items.length > 0) {
+          ctx.info(`Successfully extracted Reddit gallery (${items.length} photos): ${title}`);
           return createMedia({
             url: rawUrl,
             extractorId: "reddit",
@@ -101,6 +104,7 @@ export const redditExtractor: Extractor = {
 
       // 4. Check if single image/gif
       if (post.url_overridden_by_dest && /\.(jpe?g|png|gif|webp)$/i.test(post.url_overridden_by_dest)) {
+        ctx.info(`Successfully extracted Reddit image: ${title}`);
         return createMedia({
           url: rawUrl,
           extractorId: "reddit",
@@ -120,7 +124,7 @@ export const redditExtractor: Extractor = {
         });
       }
     } catch (err) {
-      ctx.error(`Reddit extractor failed: ${err instanceof Error ? err.message : String(err)}`);
+      ctx.debug(`Reddit extractor failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 
     return null;

@@ -1,5 +1,6 @@
 import { Middleware } from "grammy";
 import { MyContext } from "../context.ts";
+import { logger } from "../../core/logger.ts";
 
 export const loggerMiddleware: Middleware<MyContext> = async (ctx, next) => {
   const start = Date.now();
@@ -10,10 +11,10 @@ export const loggerMiddleware: Middleware<MyContext> = async (ctx, next) => {
   try {
     await next();
     const duration = Date.now() - start;
-    console.log(`[Update] ${updateType} from ${user} in ${chat} - ${duration}ms`);
+    logger.debug(`[Update] ${updateType} from ${user} in ${chat} - ${duration}ms`);
   } catch (err) {
     const duration = Date.now() - start;
-    console.error(`[Update Error] ${updateType} from ${user} in ${chat} after ${duration}ms:`, err);
+    logger.error(`[Update Error] ${updateType} from ${user} in ${chat} after ${duration}ms:`, err);
     throw err;
   }
 };
